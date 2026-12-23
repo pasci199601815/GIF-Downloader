@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+*.jks
+*.keystore
+*.p12
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
