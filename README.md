@@ -11,7 +11,7 @@ A sheet on top of X shows the link and lets you change the quality, frame rate a
 
 The conversion runs in the background and a notification tells you when the GIF is saved. If notifications are off, the app opens instead.
 
-Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com or goyimx.com work. Any other site works too if its links contain `/status/<id>`.
+Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com work. Any other site works too if its links contain `/status/<id>`.
 
 **Settings:** GIF quality, maximum frame rate, destination folder, asking before a shared post is saved, and a light, dark or system theme.
 
