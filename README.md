@@ -7,11 +7,15 @@ X (Twitter) stores GIFs as MP4 videos. This Android app turns them back into rea
 1. In X, tap **Share** on a post with a GIF and choose **Save as GIF**. You can also paste a link in the app.
 2. The app downloads the video, converts it with FFmpeg and saves the GIF to `Pictures/Twitter GIFs`.
 
+Sharing keeps you in X: the conversion runs in the background and a notification tells you when the GIF is saved. If notifications are off, the app opens instead.
+
 Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com or goyimx.com work. Any other site works too if its links contain `/status/<id>`.
 
 **Settings:** GIF quality, maximum frame rate, destination folder, and a light, dark or system theme.
 
 **Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert.
+
+**Updates:** **Settings → About → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it.
 
 ## Install
 
@@ -34,11 +38,15 @@ The UI tests use Playwright's Android support and a local stand-in for the looku
 
 Every commit on `main` produces a signed APK as a workflow artifact. To publish a release:
 
-1. Set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties` and merge it.
+1. Set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties`, describe the changes in `CHANGELOG.md` and merge both.
 2. Tag that commit: `git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3`.
 
-CI runs all tests and attaches the APK to a GitHub release. Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
+CI runs all tests and attaches the APK to a GitHub release, together with the `update.json` that installed apps read to find updates. Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
 
-## Third-party software
+## License
 
-FFmpeg is included through [ffmpeg-kit](https://github.com/sk3llo/ffmpeg_kit_flutter_android/tree/min) under the LGPL 3.0. This project is not affiliated with X Corp.
+The code is under the [MIT License](LICENSE). The app lists all libraries and their licenses under **Settings → About**; add new dependencies to `Libraries.kt`.
+
+FFmpeg is included through [ffmpeg-kit](https://github.com/sk3llo/ffmpeg_kit_flutter_android/tree/min) as shared libraries under the LGPL 3.0.
+
+This project is not affiliated with X Corp. Twitter and the bird logo are trademarks of X Corp.

@@ -59,6 +59,9 @@ class Notifications(private val context: Context) {
 
     fun showFailed(workId: UUID, error: ConversionError) = showResult(workId, context.getString(error.message))
 
+    fun canShowResults() = manager.areNotificationsEnabled() &&
+        manager.getNotificationChannelCompat(RESULTS)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
+
     private fun showResult(workId: UUID, text: String) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==

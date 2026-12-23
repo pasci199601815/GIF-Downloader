@@ -5,13 +5,28 @@ import { _android as android, test as base, expect } from '@playwright/test';
 
 export const APP = 'com.twittergifconverter.android.e2e';
 const ACTIVITY = 'com.twittergifconverter.android.MainActivity';
+const SHARE_ACTIVITY = 'com.twittergifconverter.android.ShareActivity';
 const APK = '../app/build/outputs/apk/e2e/app-e2e.apk';
 const CLIP = readFileSync('../app/src/androidTest/assets/clip.mp4');
 const PORT = 8099;
 
 const adb = (...args) => execFileSync('adb', args);
 
-/** Stands in for fxtwitter: post 20 has a GIF, post 30 has only a photo, all others are missing. */
+const UPDATE = {
+  version: '99.1.0',
+  commit: 'abcdef1234567890abcdef1234567890abcdef12',
+  changelog: '- Faster conversion\n- Smaller files',
+  apk: 'app.apk',
+};
+const UPDATE_PATHS = {
+  manifest: '/repo/releases/latest/download/update.json',
+  apk: '/repo/releases/download/v99.1.0/app.apk',
+};
+
+/** What the stand-in for GitHub offers: `update` and `apk` switch the manifest and the download on. */
+export const github = { update: false, apk: false };
+
+/** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 has only a photo, all others are missing. */
 function lookupServer() {
   const post = (type, url) => ({ tweet: { author: { screen_name: 'jack' }, media: { all: [{ type, url }] } } });
   const posts = {
@@ -22,6 +37,12 @@ function lookupServer() {
     if (request.url === '/clip.mp4') {
       response.setHeader('Content-Length', CLIP.length);
       response.end(CLIP);
+    } else if (request.url === UPDATE_PATHS.manifest && github.update) {
+      response.end(JSON.stringify(UPDATE));
+    } else if (request.url === UPDATE_PATHS.apk && github.apk) {
+      const apk = readFileSync(APK);
+      response.setHeader('Content-Length', apk.length);
+      response.end(apk);
     } else if (posts[request.url]) {
       response.end(JSON.stringify(posts[request.url]));
     } else {
@@ -61,9 +82,35 @@ class App {
 
   async share(text) {
     await this.shell(
-      `am start -W -n ${APP}/${ACTIVITY} -a android.intent.action.SEND -t text/plain ` +
+      `am start -n ${APP}/${SHARE_ACTIVITY} -a android.intent.action.SEND -t text/plain ` +
         `--es android.intent.extra.TEXT '${text}'`,
     );
+  }
+
+  /** The titles of the notifications that the app shows right now. */
+  async notifications() {
+    const dump = await this.shell(`dumpsys notification --noredact`);
+    return dump
+      .split('NotificationRecord(')
+      .filter((record) => record.includes(`pkg=${APP} `))
+      .map((record) => /android\.title=\w+ \((.*)\)/.exec(record)?.[1]);
+  }
+
+  async topActivity() {
+    return this.shell('dumpsys activity activities | grep topResumedActivity');
+  }
+
+  /** Opens the settings and scrolls down to the "About" section at the end. */
+  async openAbout() {
+    await this.open();
+    await this.tap('settings');
+    await this.see({ res: 'settingsPane' });
+    await this.scrollDown();
+    await this.see({ res: 'libraries' });
+  }
+
+  async scrollDown() {
+    for (let i = 0; i < 2; i++) await this.shell('input swipe 540 1800 540 400 150');
   }
 
   async savedGifs(folder = 'Pictures/Twitter GIFs') {
@@ -82,7 +129,10 @@ export const test = base.extend({
       device.setDefaultTimeout(30_000);
       adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
       adb('install', '-r', APK);
+      // Taps miss buttons that are still moving.
+      adb('shell', 'settings put global animator_duration_scale 0');
       await use(device);
+      adb('shell', 'settings put global animator_duration_scale 1');
       await device.close();
       server.close();
     },
@@ -91,6 +141,7 @@ export const test = base.extend({
 
   app: async ({ phone }, use, testInfo) => {
     const app = new App(phone);
+    Object.assign(github, { update: false, apk: false });
     await app.shell(`pm clear ${APP}`);
     await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     await app.shell("rm -f '/sdcard/Pictures/Twitter GIFs/'jack_20* /sdcard/Documents/jack_20*");

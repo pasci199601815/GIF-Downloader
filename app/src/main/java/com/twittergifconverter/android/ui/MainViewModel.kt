@@ -13,8 +13,11 @@ import com.twittergifconverter.android.settings.FrameRate
 import com.twittergifconverter.android.settings.Quality
 import com.twittergifconverter.android.settings.Settings
 import com.twittergifconverter.android.settings.ThemeMode
+import com.twittergifconverter.android.update.Update
+import com.twittergifconverter.android.update.UpdateState
 import com.twittergifconverter.android.work.Conversion
 import java.util.UUID
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -32,6 +35,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var isBadLink by mutableStateOf(false)
         private set
+
+    private var download: Job? = null
 
     fun editLink(text: String) {
         link = text
@@ -52,6 +57,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun cancel(id: UUID) = app.queue.cancel(id)
 
     fun clearFinished() = app.queue.clearFinished()
+
+    val update: StateFlow<UpdateState> = app.updater.state
+
+    fun checkForUpdate() = save { app.updater.check() }
+
+    fun installUpdate(update: Update) {
+        download = viewModelScope.launch { app.updater.install(update) }
+    }
+
+    fun dismissUpdate() {
+        download?.cancel()
+        app.updater.dismiss()
+    }
 
     fun setQuality(value: Quality) = save { app.settings.setQuality(value) }
 

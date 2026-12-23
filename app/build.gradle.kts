@@ -26,6 +26,7 @@ android {
 
         buildConfigField("String", "FX_API", "\"https://api.fxtwitter.com\"")
         buildConfigField("String", "VX_API", "\"https://api.vxtwitter.com\"")
+        buildConfigField("String", "REPO_URL", "\"https://github.com/pasci199601815/Twitter-GIF-Converter\"")
     }
 
     signingConfigs {
@@ -62,6 +63,7 @@ android {
             ndk { abiFilters += "x86_64" }
             buildConfigField("String", "FX_API", "\"http://127.0.0.1:8099/fx\"")
             buildConfigField("String", "VX_API", "\"http://127.0.0.1:8099/vx\"")
+            buildConfigField("String", "REPO_URL", "\"http://127.0.0.1:8099/repo\"")
         }
     }
 

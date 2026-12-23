@@ -1,6 +1,12 @@
 package com.twittergifconverter.android.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -9,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
@@ -30,8 +37,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.twittergifconverter.android.R
 import com.twittergifconverter.android.settings.Settings
+import com.twittergifconverter.android.update.UpdateState
 import com.twittergifconverter.android.work.Conversion
 
 /** One screen at a time on phones; GIFs and settings side by side on an unfolded screen. */
@@ -43,6 +52,9 @@ fun AppScreen(
     conversions: List<Conversion>,
     onConvert: (String) -> Boolean,
 ) {
+    val update by viewModel.update.collectAsStateWithLifecycle()
+    // Kept here so that the list is still scrolled to the same place after a visit to the settings.
+    val homeList = rememberLazyListState()
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
@@ -55,17 +67,23 @@ fun AppScreen(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(stringResource(if (showSettingsOnly) R.string.settings else R.string.app_name))
+                        AnimatedContent(showSettingsOnly, transitionSpec = textChange(), label = "title") {
+                            Text(stringResource(if (it) R.string.settings else R.string.app_name))
+                        }
                     },
                     navigationIcon = {
-                        if (showSettingsOnly) {
+                        AnimatedVisibility(showSettingsOnly, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
                             IconButton(onClick = { settingsOpen = false }, Modifier.testTag("back")) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                             }
                         }
                     },
                     actions = {
-                        if (!wide && !settingsOpen) {
+                        AnimatedVisibility(
+                            !wide && !settingsOpen,
+                            enter = fadeIn() + scaleIn(),
+                            exit = fadeOut() + scaleOut(),
+                        ) {
                             IconButton(onClick = { settingsOpen = true }, Modifier.testTag("settings")) {
                                 Icon(Icons.Filled.Settings, stringResource(R.string.settings))
                             }
@@ -74,19 +92,35 @@ fun AppScreen(
                 )
             },
         ) { padding ->
-            Row(Modifier.padding(padding)) {
-                if (!showSettingsOnly) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        HomePane(viewModel, conversions, onConvert)
+            val forward = screenChange(forward = true)
+            val back = screenChange(forward = false)
+            AnimatedContent(
+                showSettingsOnly,
+                Modifier.padding(padding),
+                transitionSpec = { if (targetState) forward else back },
+                label = "screen",
+            ) { settingsOnly ->
+                Row {
+                    if (!settingsOnly) {
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            HomePane(viewModel, conversions, homeList, onConvert)
+                        }
                     }
-                }
-                if (wide) VerticalDivider()
-                if (wide || showSettingsOnly) {
-                    Box(Modifier.weight(1f).fillMaxHeight()) {
-                        SettingsPane(viewModel, settings)
+                    if (wide) VerticalDivider()
+                    if (wide || settingsOnly) {
+                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                            SettingsPane(viewModel, settings, update)
+                        }
                     }
                 }
             }
+        }
+        (update as? UpdateState.Available)?.let { available ->
+            UpdateSheet(
+                available,
+                onInstall = { viewModel.installUpdate(available.update) },
+                onDismiss = viewModel::dismissUpdate,
+            )
         }
     }
 }

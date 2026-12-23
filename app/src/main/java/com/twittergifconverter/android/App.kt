@@ -6,22 +6,30 @@ import com.twittergifconverter.android.post.PostApi
 import com.twittergifconverter.android.save.GifStore
 import com.twittergifconverter.android.settings.SettingsRepository
 import com.twittergifconverter.android.work.ConversionQueue
+import com.twittergifconverter.android.update.UpdateApi
+import com.twittergifconverter.android.update.Updater
 import okhttp3.OkHttpClient
 
 class App : Application() {
     val settings by lazy { SettingsRepository(this) }
     val queue by lazy { ConversionQueue(this) }
+    private val http by lazy { OkHttpClient() }
+    val updater by lazy { Updater(this, UpdateApi(http, BuildConfig.REPO_URL, USER_AGENT)) }
     val pipeline by lazy {
         GifPipeline(
             api = PostApi(
-                http = OkHttpClient(),
+                http = http,
                 fxApi = BuildConfig.FX_API,
                 vxApi = BuildConfig.VX_API,
-                userAgent = "TwitterGifConverter/${BuildConfig.VERSION_NAME}",
+                userAgent = USER_AGENT,
             ),
             encoder = FfmpegGifEncoder(),
             store = GifStore(this),
             cacheDir = cacheDir,
         )
+    }
+
+    private companion object {
+        const val USER_AGENT = "TwitterGifConverter/${BuildConfig.VERSION_NAME}"
     }
 }

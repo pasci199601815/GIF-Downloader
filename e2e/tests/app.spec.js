@@ -1,9 +1,25 @@
-import { APP, expect, test } from './fixtures.js';
+import { APP, expect, github, test } from './fixtures.js';
 
 test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
   await app.share('Look at this https://goyimx.com/jack/status/20?s=46');
-  await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
+  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
   expect(await app.savedGifs()).toHaveLength(1);
+  expect(await app.topActivity()).not.toContain(APP);
+
+  await app.open();
+  await app.see({ res: 'status', text: 'GIF saved' });
+});
+
+test('sharing opens the app when notifications are off', async ({ app }) => {
+  await app.shell(`pm revoke ${APP} android.permission.POST_NOTIFICATIONS`);
+  await app.share('https://x.com/jack/status/20');
+  await expect.poll(() => app.topActivity(), { timeout: 30_000 }).toMatch(/permissioncontroller|MainActivity/);
+  await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+});
+
+test('sharing something else opens the app with an error', async ({ app }) => {
+  await app.share('https://example.com/');
+  await app.see({ res: 'linkError' });
 });
 
 test('a typed link is saved as a GIF', async ({ app }) => {
@@ -23,6 +39,8 @@ test('a link that is not a post is rejected', async ({ app }) => {
 
 test('a post without a GIF shows why it failed', async ({ app }) => {
   await app.share('https://x.com/jack/status/30');
+  await expect.poll(() => app.notifications(), { timeout: 30_000 }).toContain('This post has no GIF');
+  await app.open();
   await app.see({ res: 'status', text: 'This post has no GIF' });
   await app.see({ res: 'retry' });
 });
@@ -68,4 +86,53 @@ test('an unfolded screen shows links and settings side by side', async ({ app })
     await app.shell('wm size reset');
     await app.shell('wm density reset');
   }
+});
+
+test('the newest version finds no update', async ({ app }) => {
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.see({ res: 'updateStatus', text: 'You have the newest version' });
+});
+
+test('an update shows its versions, commit and changelog', async ({ app }) => {
+  github.update = true;
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.see({ res: 'oldVersion', text: '1.0.0' });
+  await app.see({ res: 'newVersion', text: '99.1.0' });
+  await app.see({ res: 'commit', text: 'abcdef1' });
+  await app.see({ text: 'Smaller files' });
+
+  await app.tap('later');
+  await app.tap('checkUpdate');
+  await app.see({ res: 'install' });
+});
+
+test('installing an update hands the APK to the Android installer', async ({ app }) => {
+  Object.assign(github, { update: true, apk: true });
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await expect
+    .poll(() => app.topActivity(), { timeout: 60_000 })
+    .toContain('packageinstaller');
+  await app.shell('input keyevent HOME');
+});
+
+test('a failed update download can be tried again', async ({ app }) => {
+  github.update = true;
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await app.see({ res: 'updateError' });
+  await app.see({ res: 'install' });
+});
+
+test('the libraries and their licenses are listed', async ({ app }) => {
+  await app.openAbout();
+  await app.tap('libraries');
+  await app.scrollDown();
+  await app.device.tap({ text: 'OkHttp' });
+  await app.see({ res: 'license' });
+  await app.see({ text: 'Project page' });
 });

@@ -1,0 +1,11 @@
+# Changelog
+
+The app shows the section of the newest version when it offers an update.
+
+## 1.0.0
+
+- Share a post from X to save its GIF as a real GIF file, without leaving X
+- Links from x.com, twitter.com, t.co, fxtwitter.com, vxtwitter.com, goyimx.com and other mirrors
+- Original size and frame rate by default, with settings for quality, frame rate and folder
+- Material You design with light and dark mode, and a side-by-side layout for unfolded screens
+- Updates from inside the app

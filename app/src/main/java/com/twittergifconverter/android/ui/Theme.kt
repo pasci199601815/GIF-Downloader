@@ -2,6 +2,7 @@ package com.twittergifconverter.android.ui
 
 import android.os.Build
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -40,5 +41,5 @@ fun AppTheme(dark: Boolean, content: @Composable () -> Unit) {
         dark -> DarkColors
         else -> LightColors
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    MaterialTheme(colorScheme = colors.animated(), motionScheme = MotionScheme.expressive(), content = content)
 }

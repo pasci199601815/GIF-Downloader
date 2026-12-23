@@ -5,6 +5,12 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -32,15 +40,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import com.twittergifconverter.android.BuildConfig
 import com.twittergifconverter.android.R
 import com.twittergifconverter.android.settings.FrameRate
 import com.twittergifconverter.android.settings.Quality
 import com.twittergifconverter.android.settings.Settings
 import com.twittergifconverter.android.settings.ThemeMode
+import com.twittergifconverter.android.update.UpdateState
 
 @Composable
-fun SettingsPane(viewModel: MainViewModel, settings: Settings) {
+fun SettingsPane(viewModel: MainViewModel, settings: Settings, update: UpdateState) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settingsPane"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -60,7 +68,7 @@ fun SettingsPane(viewModel: MainViewModel, settings: Settings) {
         Section(R.string.theme) {
             Choices(ThemeMode.entries, settings.theme, ThemeMode::label, viewModel::setTheme)
         }
-        Hint(stringResource(R.string.about, BuildConfig.VERSION_NAME))
+        Section(R.string.about) { AboutSection(update, viewModel::checkForUpdate) }
     }
 }
 
@@ -78,7 +86,7 @@ private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Hint(text: String) {
+fun Hint(text: String) {
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
 
@@ -118,18 +126,21 @@ private fun <T : Enum<T>> Choices(values: List<T>, selected: T, label: (T) -> In
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun FolderChoice(folder: String?, onChange: (Uri?) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) onChange(uri)
     }
     val name = folder?.let { DocumentsContract.getTreeDocumentId(it.toUri()).substringAfter(':').ifEmpty { "/" } }
-    Text(name ?: stringResource(R.string.folder_default), Modifier.testTag("folder"))
+    AnimatedContent(name ?: stringResource(R.string.folder_default), transitionSpec = textChange(), label = "folder") {
+        Text(it, Modifier.testTag("folder"))
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { picker.launch(folder?.toUri()) }, Modifier.testTag("chooseFolder")) {
+        FilledTonalButton({ picker.launch(folder?.toUri()) }, ButtonDefaults.shapes(), Modifier.testTag("chooseFolder")) {
             Text(stringResource(R.string.folder_change))
         }
-        if (folder != null) {
+        AnimatedVisibility(folder != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClick = { onChange(null) }, Modifier.testTag("resetFolder")) {
                 Text(stringResource(R.string.folder_reset))
             }

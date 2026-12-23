@@ -6,6 +6,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,18 +21,26 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,28 +65,38 @@ import com.twittergifconverter.android.work.label
 import kotlinx.coroutines.launch
 
 @Composable
-fun HomePane(viewModel: MainViewModel, conversions: List<Conversion>, onConvert: (String) -> Boolean) {
+fun HomePane(
+    viewModel: MainViewModel,
+    conversions: List<Conversion>,
+    list: LazyListState,
+    onConvert: (String) -> Boolean,
+) {
     LazyColumn(
         Modifier.fillMaxSize(),
+        list,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { LinkForm(viewModel, onConvert) }
+        item(key = "form") { LinkForm(viewModel, onConvert) }
         if (conversions.isEmpty()) {
-            item { EmptyHint() }
+            item(key = "empty") { EmptyHint(Modifier.animateItem()) }
         } else {
-            item { RecentHeader(canClear = conversions.any { it.isFinished }, viewModel::clearFinished) }
+            item(key = "recent") {
+                RecentHeader(conversions.any { it.isFinished }, viewModel::clearFinished, Modifier.animateItem())
+            }
             items(conversions, key = { it.id }) { conversion ->
                 ConversionCard(
                     conversion,
                     onRetry = { onConvert(conversion.link) },
                     onCancel = { viewModel.cancel(conversion.id) },
+                    Modifier.animateItem(),
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
     val clipboard = LocalClipboard.current
@@ -80,7 +106,10 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
         if (onConvert(viewModel.link)) focus.clearFocus() else viewModel.showBadLink(viewModel.link)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         OutlinedTextField(
             value = viewModel.link,
             onValueChange = viewModel::editLink,
@@ -109,19 +138,25 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             keyboardActions = KeyboardActions(onGo = { convert() }),
             singleLine = true,
         )
-        Button(onClick = convert, Modifier.fillMaxWidth().testTag("convert"), enabled = viewModel.link.isNotBlank()) {
+        Button(
+            convert,
+            ButtonDefaults.shapes(),
+            Modifier.fillMaxWidth().testTag("convert"),
+            enabled = viewModel.link.isNotBlank(),
+        ) {
             Text(stringResource(R.string.convert))
         }
     }
 }
 
 @Composable
-private fun EmptyHint() {
+private fun EmptyHint(modifier: Modifier) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp),
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        AppBadge(120.dp, Modifier.padding(bottom = 16.dp))
         Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium)
         Text(
             stringResource(R.string.empty_text),
@@ -133,32 +168,29 @@ private fun EmptyHint() {
 }
 
 @Composable
-private fun RecentHeader(canClear: Boolean, onClear: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun RecentHeader(canClear: Boolean, onClear: () -> Unit, modifier: Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(R.string.recent),
             Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
         )
-        if (canClear) {
+        AnimatedVisibility(canClear, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
             TextButton(onClear, Modifier.testTag("clear")) { Text(stringResource(R.string.clear)) }
         }
     }
 }
 
 @Composable
-private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel: () -> Unit) {
-    val context = LocalContext.current
-    Card(Modifier.fillMaxWidth().testTag("conversion")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val state = conversion.state
+private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel: () -> Unit, modifier: Modifier) {
+    val state = conversion.state
+    Card(modifier.fillMaxWidth().testTag("conversion")) {
+        Column(
+            Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (state is State.Saved) state.gifs.forEach { GifPreview(it) }
-            Text(
-                statusText(state),
-                Modifier.testTag("status"),
-                color = if (state is State.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.titleSmall,
-            )
+            Status(state)
             Text(
                 conversion.link.removePrefix("https://"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -166,33 +198,74 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (state is State.Running) Progress(state.percent)
-            Row(Modifier.align(Alignment.End)) {
-                when (state) {
-                    is State.Waiting, is State.Running ->
-                        TextButton(onCancel, Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
-                    is State.Failed, is State.Cancelled ->
-                        TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
-                    is State.Saved -> {
-                        TextButton({ context.openGif(state.gifs.first()) }, Modifier.testTag("open")) {
-                            Text(stringResource(R.string.open))
-                        }
-                        TextButton({ context.shareGifs(state.gifs) }, Modifier.testTag("share")) {
-                            Text(stringResource(R.string.share))
-                        }
-                    }
-                }
+            AnimatedVisibility(state is State.Running) { Progress((state as? State.Running)?.percent) }
+            AnimatedContent(
+                state,
+                Modifier.align(Alignment.End),
+                transitionSpec = contentChange(),
+                contentKey = { it.isFinished to (it is State.Saved) },
+                label = "actions",
+            ) {
+                Actions(it, onRetry, onCancel)
             }
         }
     }
 }
 
 @Composable
+private fun Status(state: State) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        AnimatedVisibility(
+            state is State.Saved,
+            enter = scaleIn(MaterialTheme.motionScheme.slowSpatialSpec()) + fadeIn(),
+        ) {
+            Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+        }
+        AnimatedContent(
+            state,
+            transitionSpec = textChange(),
+            contentKey = { if (it is State.Running) it.stage else it },
+            label = "status",
+        ) {
+            Text(
+                statusText(it),
+                Modifier.testTag("status"),
+                color = if (it is State.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Actions(state: State, onRetry: () -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    Row {
+        when (state) {
+            is State.Waiting, is State.Running ->
+                TextButton(onCancel, Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
+            is State.Failed, is State.Cancelled ->
+                TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
+            is State.Saved -> {
+                TextButton({ context.openGif(state.gifs.first()) }, Modifier.testTag("open")) {
+                    Text(stringResource(R.string.open))
+                }
+                TextButton({ context.shareGifs(state.gifs) }, Modifier.testTag("share")) {
+                    Text(stringResource(R.string.share))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun Progress(percent: Int?) {
     if (percent == null) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     } else {
-        LinearProgressIndicator({ percent / 100f }, Modifier.fillMaxWidth())
+        val progress by animateFloatAsState(percent / 100f, label = "progress")
+        LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth())
     }
 }
 
@@ -205,7 +278,9 @@ private fun statusText(state: State): String = when (state) {
     is State.Cancelled -> stringResource(R.string.status_cancelled)
 }
 
-private val Conversion.isFinished get() = state !is State.Waiting && state !is State.Running
+private val Conversion.isFinished get() = state.isFinished
+
+private val State.isFinished get() = this !is State.Waiting && this !is State.Running
 
 private fun Context.openGif(uri: Uri) {
     val intent = Intent(Intent.ACTION_VIEW)
