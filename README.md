@@ -1,0 +1,44 @@
+<img src="docs/icon.svg" width="96" alt="App icon">
+
+# Twitter GIF Converter
+
+X (Twitter) stores GIFs as MP4 videos. This Android app turns them back into real GIF files.
+
+1. In X, tap **Share** on a post with a GIF and choose **Save as GIF**. You can also paste a link in the app.
+2. The app downloads the video, converts it with FFmpeg and saves the GIF to `Pictures/Twitter GIFs`.
+
+Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com or goyimx.com work. Any other site works too if its links contain `/status/<id>`.
+
+**Settings:** GIF quality, maximum frame rate, destination folder, and a light, dark or system theme.
+
+**Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert.
+
+## Install
+
+Download the APK from [Releases](../../releases) and open it on your phone. It needs Android 10 or newer and a 64-bit ARM phone (`arm64-v8a`, which includes ARMv9).
+
+## Development
+
+You need JDK 17 and the Android SDK.
+
+| Task | Command |
+| --- | --- |
+| Debug build | `./gradlew :app:assembleDebug` |
+| Lint and unit tests | `./gradlew :app:lintDebug :app:testDebugUnitTest` |
+| FFmpeg and storage tests (emulator) | `./gradlew :app:connectedDebugAndroidTest` |
+| UI tests (x86_64 emulator) | `./gradlew :app:assembleE2e`, then in `e2e/`: `npm ci && npx playwright install android && npm test` |
+
+The UI tests use Playwright's Android support and a local stand-in for the lookup service.
+
+## Releases
+
+Every commit on `main` produces a signed APK as a workflow artifact. To publish a release:
+
+1. Set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties` and merge it.
+2. Tag that commit: `git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3`.
+
+CI runs all tests and attaches the APK to a GitHub release. Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
+
+## Third-party software
+
+FFmpeg is included through [ffmpeg-kit](https://github.com/sk3llo/ffmpeg_kit_flutter_android/tree/min) under the LGPL 3.0. This project is not affiliated with X Corp.

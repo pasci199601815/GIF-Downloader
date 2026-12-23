@@ -1,0 +1,138 @@
+package com.twittergifconverter.android.ui
+
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import com.twittergifconverter.android.BuildConfig
+import com.twittergifconverter.android.R
+import com.twittergifconverter.android.settings.FrameRate
+import com.twittergifconverter.android.settings.Quality
+import com.twittergifconverter.android.settings.Settings
+import com.twittergifconverter.android.settings.ThemeMode
+
+@Composable
+fun SettingsPane(viewModel: MainViewModel, settings: Settings) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settingsPane"),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Section(R.string.quality) {
+            Column(Modifier.selectableGroup()) {
+                Quality.entries.forEach { quality ->
+                    QualityRow(quality, quality == settings.quality) { viewModel.setQuality(quality) }
+                }
+            }
+        }
+        Section(R.string.frame_rate) {
+            Choices(FrameRate.entries, settings.frameRate, FrameRate::label, viewModel::setFrameRate)
+            Hint(stringResource(R.string.frame_rate_hint))
+        }
+        Section(R.string.folder) { FolderChoice(settings.folder, viewModel::setFolder) }
+        Section(R.string.theme) {
+            Choices(ThemeMode.entries, settings.theme, ThemeMode::label, viewModel::setTheme)
+        }
+        Hint(stringResource(R.string.about, BuildConfig.VERSION_NAME))
+    }
+}
+
+@Composable
+private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(title),
+            Modifier.semantics { heading() },
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleMedium,
+        )
+        content()
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun QualityRow(quality: Quality, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(quality.name)
+            .selectable(selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null)
+        Column {
+            Text(stringResource(quality.label), style = MaterialTheme.typography.bodyLarge)
+            Hint(stringResource(quality.description))
+        }
+    }
+}
+
+@Composable
+private fun <T : Enum<T>> Choices(values: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        values.forEachIndexed { index, value ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, values.size),
+                modifier = Modifier.testTag(value.name),
+                icon = {},
+            ) {
+                Text(stringResource(label(value)), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderChoice(folder: String?, onChange: (Uri?) -> Unit) {
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) onChange(uri)
+    }
+    val name = folder?.let { DocumentsContract.getTreeDocumentId(it.toUri()).substringAfter(':').ifEmpty { "/" } }
+    Text(name ?: stringResource(R.string.folder_default), Modifier.testTag("folder"))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = { picker.launch(folder?.toUri()) }, Modifier.testTag("chooseFolder")) {
+            Text(stringResource(R.string.folder_change))
+        }
+        if (folder != null) {
+            TextButton(onClick = { onChange(null) }, Modifier.testTag("resetFolder")) {
+                Text(stringResource(R.string.folder_reset))
+            }
+        }
+    }
+}

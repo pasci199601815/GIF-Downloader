@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Twitter GIF Converter</string>
+    <string name="share_label">Save as GIF</string>
+
+    <string name="link_label">Link to the post</string>
+    <string name="paste">Paste</string>
+    <string name="convert">Save as GIF</string>
+    <string name="empty_title">No GIFs yet</string>
+    <string name="empty_text">In X, tap Share on a post with a GIF and choose “Save as GIF”. You can also paste a link above.</string>
+    <string name="recent">Recent</string>
+    <string name="clear">Clear</string>
+    <string name="retry">Try again</string>
+    <string name="share">Share</string>
+    <string name="open">Open</string>
+    <string name="cancel">Cancel</string>
+    <string name="gif_preview">Preview of the saved GIF</string>
+    <string name="no_app">No app can open this GIF</string>
+
+    <string name="status_waiting">Waiting</string>
+    <string name="status_lookup">Looking up the post</string>
+    <string name="status_download">Downloading</string>
+    <string name="status_convert">Converting to GIF</string>
+    <string name="status_cancelled">Cancelled</string>
+    <plurals name="status_saved">
+        <item quantity="one">GIF saved</item>
+        <item quantity="other">%d GIFs saved</item>
+    </plurals>
+
+    <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="quality">GIF quality</string>
+    <string name="quality_best">Best</string>
+    <string name="quality_best_description">Original size, separate colours for every frame. Largest files.</string>
+    <string name="quality_balanced">Balanced</string>
+    <string name="quality_balanced_description">Original size, one set of colours for the whole GIF.</string>
+    <string name="quality_small">Small</string>
+    <string name="quality_small_description">Up to 480 pixels wide with fewer colours.</string>
+    <string name="frame_rate">Maximum frame rate</string>
+    <string name="frame_rate_original">Original</string>
+    <string name="frame_rate_25">25</string>
+    <string name="frame_rate_20">20</string>
+    <string name="frame_rate_10">10</string>
+    <string name="frame_rate_hint">Frames per second. The GIF format allows up to 50.</string>
+    <string name="folder">Save to</string>
+    <string name="folder_default">Pictures/Twitter GIFs</string>
+    <string name="folder_change">Choose folder</string>
+    <string name="folder_reset">Use default</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="about">Version %1$s\nPosts are looked up through fxtwitter.com or vxtwitter.com. Converted with FFmpeg (LGPL 3.0).</string>
+
+    <string name="error_bad_link">This is not a link to a post</string>
+    <string name="error_post_unavailable">This post was deleted, is private or does not exist</string>
+    <string name="error_no_gif">This post has no GIF</string>
+    <string name="error_network">No connection. Check your internet and try again</string>
+    <string name="error_service">The lookup service is not working right now. Try again later</string>
+    <string name="error_download">The GIF could not be downloaded</string>
+    <string name="error_convert">The GIF could not be converted</string>
+    <string name="error_folder">The chosen folder is not available. Choose it again in Settings</string>
+    <string name="error_storage">The GIF could not be saved. Check your free storage</string>
+
+    <string name="channel_progress">Conversion progress</string>
+    <string name="channel_results">Finished GIFs</string>
+</resources>
