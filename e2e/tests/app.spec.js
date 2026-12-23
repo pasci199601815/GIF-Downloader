@@ -1,0 +1,158 @@
+import { APP, expect, github, test } from './fixtures.js';
+
+test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
+  await app.share('Look at this https://goyimx.com/jack/status/20?s=46');
+  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
+  expect(await app.savedGifs()).toHaveLength(1);
+  expect(await app.topActivity()).not.toContain(APP);
+
+  await app.open();
+  await app.see({ res: 'status', text: 'GIF saved' });
+});
+
+test('sharing opens the app when notifications are off', async ({ app }) => {
+  await app.shell(`pm revoke ${APP} android.permission.POST_NOTIFICATIONS`);
+  await app.share('https://x.com/jack/status/20');
+  await expect.poll(() => app.topActivity(), { timeout: 30_000 }).toMatch(/permissioncontroller|MainActivity/);
+  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
+  await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+});
+
+test('another app cannot start a conversion through the main screen', async ({ app }) => {
+  await app.shell(
+    `am start -W -n ${APP}/com.twittergifconverter.android.MainActivity -a android.intent.action.SEND -t text/plain ` +
+      `--es android.intent.extra.TEXT 'https://x.com/jack/status/20'`,
+  );
+  await app.see({ text: 'No GIFs yet' });
+  expect(await app.savedGifs()).toHaveLength(0);
+});
+
+test('a flood of shares cannot block the user, who confirms with a tap', async ({ app }) => {
+  for (let i = 0; i < 10; i++) await app.share('https://x.com/jack/status/30');
+  await app.share('https://x.com/jack/status/20');
+  await app.see({ res: 'link', text: 'https://x.com/jack/status/20' });
+  expect(await app.savedGifs()).toHaveLength(0);
+
+  await app.tap('convert');
+  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
+});
+
+test('sharing something else opens the app with an error', async ({ app }) => {
+  await app.share('https://example.com/');
+  await app.see({ res: 'linkError' });
+});
+
+test('a typed link is saved as a GIF', async ({ app }) => {
+  await app.open();
+  await app.fill('link', 'https://fxtwitter.com/jack/status/20');
+  await app.tap('convert');
+  await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
+  expect(await app.savedGifs()).toHaveLength(1);
+});
+
+test('a link that is not a post is rejected', async ({ app }) => {
+  await app.open();
+  await app.fill('link', 'https://example.com/');
+  await app.tap('convert');
+  await app.see({ res: 'linkError' });
+});
+
+test('a post without a GIF shows why it failed', async ({ app }) => {
+  await app.share('https://x.com/jack/status/30');
+  await expect.poll(() => app.notifications(), { timeout: 30_000 }).toContain('This post has no GIF');
+  await app.open();
+  await app.see({ res: 'status', text: 'This post has no GIF' });
+  await app.see({ res: 'retry' });
+});
+
+test('settings are kept after a restart', async ({ app }) => {
+  await app.open();
+  await app.tap('settings');
+  for (const choice of ['SMALL', 'FPS_10', 'DARK']) await app.tap(choice);
+
+  await app.shell(`am force-stop ${APP}`);
+  await app.open();
+  await app.tap('settings');
+  for (const choice of ['SMALL', 'FPS_10', 'DARK']) {
+    const { checked, selected } = await app.info(choice);
+    expect(checked || selected, `${choice} is selected`).toBe(true);
+  }
+});
+
+test('GIFs go to the folder chosen in the system picker', async ({ app }) => {
+  await app.open();
+  await app.tap('settings');
+  await app.tap('chooseFolder');
+  await app.device.tap({ text: 'Documents' });
+  await app.device.tap({ text: 'USE THIS FOLDER' });
+  await app.device.tap({ text: 'ALLOW' });
+  await app.see({ res: 'folder', text: 'Documents' });
+
+  await app.share('https://vxtwitter.com/jack/status/20');
+  await app.tap('back');
+  await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
+  expect(await app.savedGifs('Documents')).toHaveLength(1);
+  expect(await app.savedGifs()).toHaveLength(0);
+});
+
+test('an unfolded screen shows links and settings side by side', async ({ app }) => {
+  await app.shell('wm size 2160x1856');
+  await app.shell('wm density 380');
+  try {
+    await app.open();
+    await app.see({ res: 'link' });
+    await app.see({ res: 'settingsPane' });
+  } finally {
+    await app.shell('wm size reset');
+    await app.shell('wm density reset');
+  }
+});
+
+test('the newest version finds no update', async ({ app }) => {
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.see({ res: 'updateStatus', text: 'You have the newest version' });
+});
+
+test('an update shows its versions, commit and changelog', async ({ app }) => {
+  github.update = true;
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.see({ res: 'oldVersion', text: '1.0.0' });
+  await app.see({ res: 'newVersion', text: '99.1.0' });
+  await app.see({ res: 'commit', text: 'abcdef1' });
+  await app.see({ text: 'Smaller files' });
+
+  await app.tap('later');
+  await app.tap('checkUpdate');
+  await app.see({ res: 'install' });
+});
+
+test('installing an update hands the APK to the Android installer', async ({ app }) => {
+  Object.assign(github, { update: true, apk: true });
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await expect
+    .poll(() => app.topActivity(), { timeout: 60_000 })
+    .toContain('packageinstaller');
+  await app.shell('input keyevent HOME');
+});
+
+test('a failed update download can be tried again', async ({ app }) => {
+  github.update = true;
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await app.see({ res: 'updateError' });
+  await app.see({ res: 'install' });
+});
+
+test('the libraries and their licenses are listed', async ({ app }) => {
+  await app.openAbout();
+  await app.tap('libraries');
+  await app.scrollDown();
+  await app.device.tap({ text: 'OkHttp' });
+  await app.see({ res: 'license' });
+  await app.see({ text: 'Project page' });
+});
