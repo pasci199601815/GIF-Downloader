@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -28,6 +29,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,22 +55,44 @@ fun SettingsPane(viewModel: MainViewModel, settings: Settings, update: UpdateSta
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settingsPane"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Section(R.string.quality) {
-            Column(Modifier.selectableGroup()) {
-                Quality.entries.forEach { quality ->
-                    QualityRow(quality, quality == settings.quality) { viewModel.setQuality(quality) }
-                }
-            }
-        }
-        Section(R.string.frame_rate) {
-            Choices(FrameRate.entries, settings.frameRate, FrameRate::label, viewModel::setFrameRate)
-            Hint(stringResource(R.string.frame_rate_hint))
-        }
-        Section(R.string.folder) { FolderChoice(settings.folder, viewModel::setFolder) }
+        GifOptions(viewModel, settings)
+        Section(R.string.sharing) { AskSwitch(settings.askBeforeSaving) { viewModel.setAskBeforeSaving(it) } }
         Section(R.string.theme) {
             Choices(ThemeMode.entries, settings.theme, ThemeMode::label, viewModel::setTheme)
         }
         Section(R.string.about) { AboutSection(update, viewModel::checkForUpdate) }
+    }
+}
+
+/** The settings that apply to each GIF, shared with [AskSheet]. */
+@Composable
+fun GifOptions(viewModel: MainViewModel, settings: Settings) {
+    Section(R.string.quality) {
+        Column(Modifier.selectableGroup()) {
+            Quality.entries.forEach { quality ->
+                QualityRow(quality, quality == settings.quality) { viewModel.setQuality(quality) }
+            }
+        }
+    }
+    Section(R.string.frame_rate) {
+        Choices(FrameRate.entries, settings.frameRate, FrameRate::label, viewModel::setFrameRate)
+        Hint(stringResource(R.string.frame_rate_hint))
+    }
+    Section(R.string.folder) { FolderChoice(settings.folder, viewModel::setFolder) }
+}
+
+@Composable
+private fun AskSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().testTag("askBeforeSaving").toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.ask_before_saving), style = MaterialTheme.typography.bodyLarge)
+            Hint(stringResource(R.string.ask_before_saving_hint))
+        }
+        Switch(checked, onCheckedChange = null)
     }
 }
 

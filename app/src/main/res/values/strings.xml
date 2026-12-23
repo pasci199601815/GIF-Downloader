@@ -48,6 +48,11 @@
     <string name="folder_default">Pictures/Twitter GIFs</string>
     <string name="folder_change">Choose folder</string>
     <string name="folder_reset">Use default</string>
+    <string name="sharing">Sharing</string>
+    <string name="ask_before_saving">Ask before saving</string>
+    <string name="ask_before_saving_hint">Shows these options each time you share a post to the app.</string>
+    <string name="ask_stop">Don\'t ask again</string>
+    <string name="ask_stop_hint">Saves shared posts right away. You can change this in Settings.</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>

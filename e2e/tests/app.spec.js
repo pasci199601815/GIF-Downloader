@@ -1,6 +1,47 @@
+import { readFileSync } from 'node:fs';
 import { APP, expect, github, test } from './fixtures.js';
 
+const VERSION = /^appVersion=(.*)$/m.exec(readFileSync('../gradle.properties', 'utf8'))[1];
+
+test('a shared link is saved with the options chosen in the sheet', async ({ app }) => {
+  await app.share('https://x.com/jack/status/20');
+  await app.see({ res: 'sharedLink', text: 'https://x.com/jack/status/20' });
+  await app.tap('SMALL');
+  await app.tap('FPS_10');
+  expect(await app.savedGifs()).toHaveLength(0);
+
+  await app.tap('saveShared');
+  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
+  expect(await app.savedGifs()).toHaveLength(1);
+  expect(await app.topActivity()).not.toContain(APP);
+
+  await app.share('https://x.com/jack/status/20');
+  await app.see({ res: 'saveShared' });
+  expect((await app.info('SMALL')).checked || (await app.info('SMALL')).selected).toBe(true);
+});
+
+test('closing the sheet saves nothing', async ({ app }) => {
+  await app.share('https://x.com/jack/status/20');
+  await app.see({ res: 'saveShared' });
+  await app.shell('input keyevent BACK');
+  await expect.poll(() => app.topActivity()).not.toContain(APP);
+  await app.open();
+  await app.see({ text: 'No GIFs yet' });
+});
+
+test('"Don\'t ask again" saves the next share right away', async ({ app }) => {
+  await app.share('https://x.com/jack/status/30');
+  await app.tap('stopAsking');
+  await app.tap('saveShared');
+  await expect.poll(() => app.notifications(), { timeout: 30_000 }).toContain('This post has no GIF');
+
+  await app.share('https://x.com/jack/status/20');
+  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
+  expect(await app.topActivity()).not.toContain(APP);
+});
+
 test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
+  await app.stopAsking();
   await app.share('Look at this https://goyimx.com/jack/status/20?s=46');
   await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
   expect(await app.savedGifs()).toHaveLength(1);
@@ -11,6 +52,7 @@ test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
 });
 
 test('sharing opens the app when notifications are off', async ({ app }) => {
+  await app.stopAsking();
   await app.shell(`pm revoke ${APP} android.permission.POST_NOTIFICATIONS`);
   await app.share('https://x.com/jack/status/20');
   await expect.poll(() => app.topActivity(), { timeout: 30_000 }).toMatch(/permissioncontroller|MainActivity/);
@@ -28,6 +70,7 @@ test('another app cannot start a conversion through the main screen', async ({ a
 });
 
 test('a flood of shares cannot block the user, who confirms with a tap', async ({ app }) => {
+  await app.stopAsking();
   for (let i = 0; i < 10; i++) await app.share('https://x.com/jack/status/30');
   await app.share('https://x.com/jack/status/20');
   await app.see({ res: 'link', text: 'https://x.com/jack/status/20' });
@@ -37,7 +80,10 @@ test('a flood of shares cannot block the user, who confirms with a tap', async (
   await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
 });
 
-test('sharing something else opens the app with an error', async ({ app }) => {
+test('sharing something else opens the app with an error, even from the settings', async ({ app }) => {
+  await app.open();
+  await app.tap('settings');
+  await app.see({ res: 'settingsPane' });
   await app.share('https://example.com/');
   await app.see({ res: 'linkError' });
 });
@@ -59,6 +105,7 @@ test('a link that is not a post is rejected', async ({ app }) => {
 
 test('a post without a GIF shows why it failed', async ({ app }) => {
   await app.share('https://x.com/jack/status/30');
+  await app.tap('saveShared');
   await expect.poll(() => app.notifications(), { timeout: 30_000 }).toContain('This post has no GIF');
   await app.open();
   await app.see({ res: 'status', text: 'This post has no GIF' });
@@ -89,6 +136,8 @@ test('GIFs go to the folder chosen in the system picker', async ({ app }) => {
   await app.see({ res: 'folder', text: 'Documents' });
 
   await app.share('https://vxtwitter.com/jack/status/20');
+  await app.see({ res: 'folder', text: 'Documents' });
+  await app.tap('saveShared');
   await app.tap('back');
   await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
   expect(await app.savedGifs('Documents')).toHaveLength(1);
@@ -118,7 +167,7 @@ test('an update shows its versions, commit and changelog', async ({ app }) => {
   github.update = true;
   await app.openAbout();
   await app.tap('checkUpdate');
-  await app.see({ res: 'oldVersion', text: '1.0.0' });
+  await app.see({ res: 'oldVersion', text: VERSION });
   await app.see({ res: 'newVersion', text: '99.1.0' });
   await app.see({ res: 'commit', text: 'abcdef1' });
   await app.see({ text: 'Smaller files' });

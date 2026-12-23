@@ -28,9 +28,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -55,12 +52,11 @@ fun AppScreen(
     val update by viewModel.update.collectAsStateWithLifecycle()
     // Kept here so that the list is still scrolled to the same place after a visit to the settings.
     val homeList = rememberLazyListState()
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         val wide = maxWidth >= 600.dp
-        val showSettingsOnly = settingsOpen && !wide
-        BackHandler(enabled = showSettingsOnly) { settingsOpen = false }
+        val showSettingsOnly = viewModel.settingsOpen && !wide
+        BackHandler(enabled = showSettingsOnly) { viewModel.settingsOpen = false }
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -73,18 +69,18 @@ fun AppScreen(
                     },
                     navigationIcon = {
                         AnimatedVisibility(showSettingsOnly, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                            IconButton(onClick = { settingsOpen = false }, Modifier.testTag("back")) {
+                            IconButton(onClick = { viewModel.settingsOpen = false }, Modifier.testTag("back")) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                             }
                         }
                     },
                     actions = {
                         AnimatedVisibility(
-                            !wide && !settingsOpen,
+                            !wide && !viewModel.settingsOpen,
                             enter = fadeIn() + scaleIn(),
                             exit = fadeOut() + scaleOut(),
                         ) {
-                            IconButton(onClick = { settingsOpen = true }, Modifier.testTag("settings")) {
+                            IconButton(onClick = { viewModel.settingsOpen = true }, Modifier.testTag("settings")) {
                                 Icon(Icons.Filled.Settings, stringResource(R.string.settings))
                             }
                         }

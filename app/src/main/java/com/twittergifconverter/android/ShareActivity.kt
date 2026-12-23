@@ -6,10 +6,12 @@ import android.os.Bundle
 import android.widget.Toast
 import com.twittergifconverter.android.post.PostLink
 import com.twittergifconverter.android.work.Notifications
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 /**
- * Receives posts from the share menu and never shows a screen, so the user stays in X. The app itself opens only when
- * a notification could not tell the result, or when the link needs correcting or a tap to confirm it.
+ * Receives posts from the share menu and hands them to [AskActivity], or saves them right away if the user turned that
+ * off. Either way the user stays in X. The app itself opens only when a notification could not tell the result, or when the link needs correcting or a tap to confirm it.
  */
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -17,7 +19,10 @@ class ShareActivity : Activity() {
         val app = application as App
         val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         when {
-            !PostLink.isSupported(text) || !app.shareLimit.allow() -> openApp(MainActivity.SHOW_LINK, text)
+            !PostLink.isSupported(text) -> openApp(MainActivity.SHOW_LINK, text)
+            runBlocking { app.settings.settings.first() }.askBeforeSaving ->
+                startActivity(Intent(this, AskActivity::class.java).putExtra(Intent.EXTRA_TEXT, text))
+            !app.shareLimit.allow() -> openApp(MainActivity.SHOW_LINK, text)
             else -> {
                 app.queue.add(text)
                 if (Notifications(this).canShowResults()) {

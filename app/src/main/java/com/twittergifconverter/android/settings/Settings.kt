@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -37,6 +38,8 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
     /** Tree URI from the system folder picker, or null for Pictures/Twitter GIFs. */
     val folder: String? = null,
+    /** Shows the options for each shared post instead of saving it right away. */
+    val askBeforeSaving: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -50,6 +53,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             frameRate = enumOr(prefs[FRAME_RATE], FrameRate.ORIGINAL),
             theme = enumOr(prefs[THEME], ThemeMode.SYSTEM),
             folder = prefs[FOLDER],
+            askBeforeSaving = prefs[ASK_BEFORE_SAVING] ?: true,
         )
     }
 
@@ -60,6 +64,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setTheme(value: ThemeMode) = set(THEME, value.name)
 
     suspend fun setFolder(value: String?) = set(FOLDER, value)
+
+    suspend fun setAskBeforeSaving(value: Boolean) {
+        store.edit { it[ASK_BEFORE_SAVING] = value }
+    }
 
     private suspend fun set(key: Preferences.Key<String>, value: String?) {
         store.edit { if (value == null) it.remove(key) else it[key] = value }
@@ -73,5 +81,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val FRAME_RATE = stringPreferencesKey("frame_rate")
         val THEME = stringPreferencesKey("theme")
         val FOLDER = stringPreferencesKey("folder")
+        val ASK_BEFORE_SAVING = booleanPreferencesKey("ask_before_saving")
     }
 }

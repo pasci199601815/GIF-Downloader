@@ -37,6 +37,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var isBadLink by mutableStateOf(false)
         private set
 
+    var settingsOpen by mutableStateOf(false)
+
     private var download: Job? = null
 
     fun editLink(text: String) {
@@ -47,6 +49,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun showLink(text: String) {
         link = text
         isBadLink = !PostLink.isSupported(text)
+        settingsOpen = false
     }
 
     fun convert(text: String): Boolean {
@@ -77,6 +80,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setFrameRate(value: FrameRate) = save { app.settings.setFrameRate(value) }
 
     fun setTheme(value: ThemeMode) = save { app.settings.setTheme(value) }
+
+    fun setAskBeforeSaving(value: Boolean) = app.applicationScope.launch { app.settings.setAskBeforeSaving(value) }
 
     fun setFolder(uri: Uri?) {
         if (uri != null) {

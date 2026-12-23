@@ -1,6 +1,7 @@
 package com.twittergifconverter.android.ui
 
 import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
@@ -10,6 +11,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.twittergifconverter.android.settings.ThemeMode
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF006A6A),
@@ -42,4 +44,11 @@ fun AppTheme(dark: Boolean, content: @Composable () -> Unit) {
         else -> LightColors
     }
     MaterialTheme(colorScheme = colors.animated(), motionScheme = MotionScheme.expressive(), content = content)
+}
+
+@Composable
+fun ThemeMode.isDark() = when (this) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
 }

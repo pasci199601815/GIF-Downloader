@@ -87,9 +87,22 @@ class App {
     );
   }
 
+  /** Turns "Ask before saving" off, so shares are saved right away. */
+  async stopAsking() {
+    await this.open();
+    await this.tap('settings');
+    await this.see({ res: 'settingsPane' });
+    await this.shell('input swipe 540 1600 540 900 300');
+    await this.tap('askBeforeSaving');
+    await this.device.wait({ res: 'askBeforeSaving', checked: false });
+    await this.tap('back');
+    await this.shell('input keyevent HOME');
+  }
+
   /** The titles of the notifications that the app shows right now. */
   async notifications() {
-    const dump = await this.shell(`dumpsys notification --noredact`);
+    // The full dump is large enough to disconnect a busy emulator.
+    const dump = await this.shell("dumpsys notification --noredact | grep -E 'NotificationRecord\\(|android.title='");
     return dump
       .split('NotificationRecord(')
       .filter((record) => record.includes(`pkg=${APP} `))

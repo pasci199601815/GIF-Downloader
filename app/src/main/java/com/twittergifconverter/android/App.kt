@@ -9,9 +9,14 @@ import com.twittergifconverter.android.settings.SettingsRepository
 import com.twittergifconverter.android.work.ConversionQueue
 import com.twittergifconverter.android.update.UpdateApi
 import com.twittergifconverter.android.update.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 
 class App : Application() {
+    /** For work that has to finish even when the screen that started it closes. */
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings by lazy { SettingsRepository(this) }
     val queue by lazy { ConversionQueue(this) }
     val shareLimit = ShareLimit(SystemClock::elapsedRealtime)
