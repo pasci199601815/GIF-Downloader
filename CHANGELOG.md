@@ -2,6 +2,10 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 1.0.1
+
+- New package name: `io.github.pasci199601815.twittergifconverter`. Android treats this as a separate app, so uninstall 1.0.0 and choose your settings again. Saved GIFs are kept.
+
 ## 1.0.0
 
 - Share a post from X to save its GIF as a real GIF file, without leaving X
