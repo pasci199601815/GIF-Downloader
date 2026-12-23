@@ -1,0 +1,18 @@
+name: Set up the build
+description: Installs Java and restores the Gradle cache
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ github.job }}-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+        # Unlike the cache in setup-java, this keeps most downloads when a build file changes.
+        restore-keys: gradle-${{ github.job }}-
