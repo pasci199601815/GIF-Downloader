@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (intent.action) {
             ASK_NOTIFICATIONS -> askForNotifications()
-            SHOW_BAD_LINK -> viewModel.showBadLink(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+            SHOW_LINK -> viewModel.showLink(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
         }
     }
 
@@ -79,6 +79,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ASK_NOTIFICATIONS = "com.twittergifconverter.android.ASK_NOTIFICATIONS"
-        const val SHOW_BAD_LINK = "com.twittergifconverter.android.SHOW_BAD_LINK"
+        const val SHOW_LINK = "com.twittergifconverter.android.SHOW_LINK"
     }
 }

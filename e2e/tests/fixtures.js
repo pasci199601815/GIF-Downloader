@@ -82,7 +82,7 @@ class App {
 
   async share(text) {
     await this.shell(
-      `am start -n ${APP}/${SHARE_ACTIVITY} -a android.intent.action.SEND -t text/plain ` +
+      `am start -W -n ${APP}/${SHARE_ACTIVITY} -a android.intent.action.SEND -t text/plain ` +
         `--es android.intent.extra.TEXT '${text}'`,
     );
   }

@@ -27,6 +27,16 @@ test('another app cannot start a conversion through the main screen', async ({ a
   expect(await app.savedGifs()).toHaveLength(0);
 });
 
+test('a flood of shares cannot block the user, who confirms with a tap', async ({ app }) => {
+  for (let i = 0; i < 10; i++) await app.share('https://x.com/jack/status/30');
+  await app.share('https://x.com/jack/status/20');
+  await app.see({ res: 'link', text: 'https://x.com/jack/status/20' });
+  expect(await app.savedGifs()).toHaveLength(0);
+
+  await app.tap('convert');
+  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
+});
+
 test('sharing something else opens the app with an error', async ({ app }) => {
   await app.share('https://example.com/');
   await app.see({ res: 'linkError' });

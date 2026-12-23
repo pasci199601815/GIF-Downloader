@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.twittergifconverter.android.App
+import com.twittergifconverter.android.post.PostLink
 import com.twittergifconverter.android.settings.FrameRate
 import com.twittergifconverter.android.settings.Quality
 import com.twittergifconverter.android.settings.Settings
@@ -43,9 +44,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         isBadLink = false
     }
 
-    fun showBadLink(text: String) {
+    fun showLink(text: String) {
         link = text
-        isBadLink = true
+        isBadLink = !PostLink.isSupported(text)
     }
 
     fun convert(text: String): Boolean {
