@@ -7,11 +7,12 @@ import androidx.core.content.FileProvider
 import com.twittergifconverter.android.BuildConfig
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -35,6 +36,9 @@ class Updater(private val context: Context, private val api: UpdateApi) {
             api.findUpdate(current)?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
         } catch (_: IOException) {
             UpdateState.CheckFailed
+        } catch (e: CancellationException) {
+            mutableState.value = UpdateState.Idle
+            throw e
         }
     }
 
@@ -58,12 +62,17 @@ class Updater(private val context: Context, private val api: UpdateApi) {
             UpdateState.Available(update)
         } catch (_: IOException) {
             // Cancelling a stalled download ends in an IOException too.
-            currentCoroutineContext().ensureActive()
+            if (!currentCoroutineContext().isActive) return stopDownload()
             UpdateState.Available(update, failed = true)
         } catch (_: ActivityNotFoundException) {
             UpdateState.Available(update, failed = true)
+        } catch (e: CancellationException) {
+            stopDownload()
+            throw e
         }
     }
+
+    private fun stopDownload() = mutableState.update { if (it is UpdateState.Available) it.copy(progress = null) else it }
 
     fun dismiss() {
         mutableState.value = UpdateState.Idle
