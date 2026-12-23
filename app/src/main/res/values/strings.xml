@@ -3,6 +3,7 @@
     <string name="app_name">Twitter GIF Converter</string>
     <string name="share_label">Save as GIF</string>
     <string name="share_started">Saving GIF…</string>
+    <string name="share_limit">Too many links at once. Try again in a minute</string>
 
     <string name="link_label">Link to the post</string>
     <string name="paste">Paste</string>

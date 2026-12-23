@@ -14,7 +14,17 @@ test('sharing opens the app when notifications are off', async ({ app }) => {
   await app.shell(`pm revoke ${APP} android.permission.POST_NOTIFICATIONS`);
   await app.share('https://x.com/jack/status/20');
   await expect.poll(() => app.topActivity(), { timeout: 30_000 }).toMatch(/permissioncontroller|MainActivity/);
+  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
   await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+});
+
+test('another app cannot start a conversion through the main screen', async ({ app }) => {
+  await app.shell(
+    `am start -W -n ${APP}/com.twittergifconverter.android.MainActivity -a android.intent.action.SEND -t text/plain ` +
+      `--es android.intent.extra.TEXT 'https://x.com/jack/status/20'`,
+  );
+  await app.see({ text: 'No GIFs yet' });
+  expect(await app.savedGifs()).toHaveLength(0);
 });
 
 test('sharing something else opens the app with an error', async ({ app }) => {

@@ -1,6 +1,7 @@
 package com.twittergifconverter.android
 
 import android.app.Application
+import android.os.SystemClock
 import com.twittergifconverter.android.convert.FfmpegGifEncoder
 import com.twittergifconverter.android.post.PostApi
 import com.twittergifconverter.android.save.GifStore
@@ -13,6 +14,7 @@ import okhttp3.OkHttpClient
 class App : Application() {
     val settings by lazy { SettingsRepository(this) }
     val queue by lazy { ConversionQueue(this) }
+    val shareLimit = ShareLimit(SystemClock::elapsedRealtime)
     private val http by lazy { OkHttpClient() }
     val updater by lazy { Updater(this, UpdateApi(http, BuildConfig.REPO_URL, USER_AGENT)) }
     val pipeline by lazy {

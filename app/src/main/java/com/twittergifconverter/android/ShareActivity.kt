@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.annotation.StringRes
+import com.twittergifconverter.android.post.PostLink
 import com.twittergifconverter.android.work.Notifications
 
 /**
@@ -13,16 +15,21 @@ import com.twittergifconverter.android.work.Notifications
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val app = application as App
         val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        if (Notifications(this).canShowResults() && (application as App).queue.add(text)) {
-            Toast.makeText(this, R.string.share_started, Toast.LENGTH_SHORT).show()
-        } else {
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .setAction(Intent.ACTION_SEND)
-                    .putExtra(Intent.EXTRA_TEXT, text),
-            )
+        when {
+            !PostLink.isSupported(text) -> openApp(MainActivity.SHOW_BAD_LINK, text)
+            !app.shareLimit.allow() -> toast(R.string.share_limit)
+            else -> {
+                app.queue.add(text)
+                if (Notifications(this).canShowResults()) toast(R.string.share_started) else openApp(MainActivity.ASK_NOTIFICATIONS)
+            }
         }
         finish()
     }
+
+    private fun toast(@StringRes text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private fun openApp(action: String, text: String? = null) =
+        startActivity(Intent(this, MainActivity::class.java).setAction(action).putExtra(Intent.EXTRA_TEXT, text))
 }

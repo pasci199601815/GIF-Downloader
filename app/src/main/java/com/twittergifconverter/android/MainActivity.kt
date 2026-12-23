@@ -54,20 +54,31 @@ class MainActivity : ComponentActivity() {
         handleShare(intent)
     }
 
+    /** Other apps can send these too, so they must never start a conversion. */
     private fun handleShare(intent: Intent) {
-        val reopenedFromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (intent.action != Intent.ACTION_SEND || reopenedFromRecents) return
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        if (!convert(text)) viewModel.showBadLink(text)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            ASK_NOTIFICATIONS -> askForNotifications()
+            SHOW_BAD_LINK -> viewModel.showBadLink(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+        }
     }
 
     private fun convert(text: String): Boolean {
         val added = viewModel.convert(text)
-        if (added && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        if (added) askForNotifications()
+        return added
+    }
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        return added
+    }
+
+    companion object {
+        const val ASK_NOTIFICATIONS = "com.twittergifconverter.android.ASK_NOTIFICATIONS"
+        const val SHOW_BAD_LINK = "com.twittergifconverter.android.SHOW_BAD_LINK"
     }
 }
