@@ -38,6 +38,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     var settingsOpen by mutableStateOf(false)
+        private set
 
     private var download: Job? = null
 
@@ -49,6 +50,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun showLink(text: String) {
         link = text
         isBadLink = !PostLink.isSupported(text)
+        settingsOpen = false
+    }
+
+    fun openSettings() {
+        forgetUpdateCheck()
+        settingsOpen = true
+    }
+
+    fun closeSettings() {
         settingsOpen = false
     }
 
@@ -65,6 +75,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val update: StateFlow<UpdateState> = app.updater.state
 
     fun checkForUpdate() = save { app.updater.check() }
+
+    fun forgetUpdateCheck() = app.updater.forgetResult()
 
     fun installUpdate(update: Update) {
         download = viewModelScope.launch { app.updater.install(update) }

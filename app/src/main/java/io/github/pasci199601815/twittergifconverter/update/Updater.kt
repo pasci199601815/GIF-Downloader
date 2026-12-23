@@ -74,6 +74,11 @@ class Updater(private val context: Context, private val api: UpdateApi) {
 
     private fun stopDownload() = mutableState.update { if (it is UpdateState.Available) it.copy(progress = null) else it }
 
+    /** Drops the result of an earlier check, which may no longer be true. */
+    fun forgetResult() = mutableState.update {
+        if (it is UpdateState.UpToDate || it is UpdateState.CheckFailed) UpdateState.Idle else it
+    }
+
     fun dismiss() {
         mutableState.value = UpdateState.Idle
     }

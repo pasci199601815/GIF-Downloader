@@ -80,6 +80,12 @@ class App {
     await this.shell(`am start -W -n ${APP}/${ACTIVITY}`);
   }
 
+  /** Goes to the home screen and waits until Android has stopped the app. */
+  async leave() {
+    await this.shell('input keyevent HOME');
+    await expect.poll(() => this.shell(`dumpsys activity ${APP}/${ACTIVITY} | grep mStopped`)).toContain('mStopped=true');
+  }
+
   async share(text) {
     await this.shell(
       `am start -W -n ${APP}/${SHARE_ACTIVITY} -a android.intent.action.SEND -t text/plain ` +

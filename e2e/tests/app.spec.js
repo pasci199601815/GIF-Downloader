@@ -161,6 +161,18 @@ test('the newest version finds no update', async ({ app }) => {
   await app.openAbout();
   await app.tap('checkUpdate');
   await app.see({ res: 'updateStatus', text: 'You have the newest version' });
+
+  await app.tap('back');
+  await app.tap('settings');
+  await app.see({ res: 'settingsPane' });
+  await app.scrollDown();
+  await app.see({ res: 'updateStatus', text: 'Check for updates' });
+
+  await app.tap('checkUpdate');
+  await app.see({ res: 'updateStatus', text: 'You have the newest version' });
+  await app.leave();
+  await app.open();
+  await app.see({ res: 'updateStatus', text: 'Check for updates' });
 });
 
 test('an update shows its versions, commit and changelog', async ({ app }) => {

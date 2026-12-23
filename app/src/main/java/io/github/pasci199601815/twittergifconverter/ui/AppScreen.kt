@@ -56,7 +56,7 @@ fun AppScreen(
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         val wide = maxWidth >= 600.dp
         val showSettingsOnly = viewModel.settingsOpen && !wide
-        BackHandler(enabled = showSettingsOnly) { viewModel.settingsOpen = false }
+        BackHandler(enabled = showSettingsOnly, onBack = viewModel::closeSettings)
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
@@ -69,7 +69,7 @@ fun AppScreen(
                     },
                     navigationIcon = {
                         AnimatedVisibility(showSettingsOnly, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                            IconButton(onClick = { viewModel.settingsOpen = false }, Modifier.testTag("back")) {
+                            IconButton(onClick = viewModel::closeSettings, Modifier.testTag("back")) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                             }
                         }
@@ -80,7 +80,7 @@ fun AppScreen(
                             enter = fadeIn() + scaleIn(),
                             exit = fadeOut() + scaleOut(),
                         ) {
-                            IconButton(onClick = { viewModel.settingsOpen = true }, Modifier.testTag("settings")) {
+                            IconButton(onClick = viewModel::openSettings, Modifier.testTag("settings")) {
                                 Icon(Icons.Filled.Settings, stringResource(R.string.settings))
                             }
                         }

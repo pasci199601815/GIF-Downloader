@@ -7,6 +7,7 @@ The app shows the section of the newest version when it offers an update.
 - Ask before saving: sharing a post now shows its link with the quality, frame rate and folder before the GIF is saved
 - "Don't ask again" brings back saving with one tap, and Settings has a switch to turn asking on again
 - Fixed: a shared link that needs correcting no longer stays hidden behind the settings
+- Fixed: "You have the newest version" no longer stays after you leave and reopen the settings
 - Automatic tagging: each new version is now tagged and released by CI as soon as it is merged
 
 ## 1.0.1

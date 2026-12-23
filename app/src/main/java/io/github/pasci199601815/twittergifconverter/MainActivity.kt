@@ -43,6 +43,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** An unfolded screen always shows the settings, so coming back to the app counts as opening them. */
+    override fun onRestart() {
+        super.onRestart()
+        viewModel.forgetUpdateCheck()
+    }
+
     override fun onStart() {
         super.onStart()
         (application as App).isMainScreenVisible = true
