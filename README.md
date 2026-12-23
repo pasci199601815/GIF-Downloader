@@ -36,6 +36,8 @@ You need JDK 17 and the Android SDK.
 
 The UI tests use Playwright's Android support and a local stand-in for the lookup service.
 
+CI runs all of these on every pull request, except on those that only change `README.md`.
+
 ## Releases
 
 Every commit on `main` produces a signed APK as a workflow artifact. To publish a release, set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties`, describe the changes in `CHANGELOG.md` and merge both.

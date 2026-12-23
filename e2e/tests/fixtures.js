@@ -68,8 +68,9 @@ class App {
     return this.device.info({ res: tag });
   }
 
+  /** Asks again every few seconds, because a single long wait can miss a change that happens while it runs. */
   async see(selector, timeout = 30_000) {
-    await this.device.wait(selector, { timeout });
+    await expect(() => this.device.wait(selector, { timeout: 3_000 })).toPass({ timeout, intervals: [0] });
   }
 
   async shell(command) {
@@ -100,7 +101,7 @@ class App {
     await this.see({ res: 'settingsPane' });
     await this.shell('input swipe 540 1600 540 900 300');
     await this.tap('askBeforeSaving');
-    await this.device.wait({ res: 'askBeforeSaving', checked: false });
+    await this.see({ res: 'askBeforeSaving', checked: false });
     await this.tap('back');
     await this.shell('input keyevent HOME');
   }

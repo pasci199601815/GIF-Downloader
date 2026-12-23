@@ -13,8 +13,28 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Check for README-only changes
+    runs-on: ubuntu-latest
+    outputs:
+      readme_only: ${{ steps.diff.outputs.readme_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Compare a pull request with its base
+        id: diff
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ "$(git diff --name-only --no-renames HEAD^1 HEAD)" = README.md ]; then
+            echo "readme_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # GitHub counts skipped jobs as passed, so the tests must still run if the job above fails.
   build:
     name: Lint, unit tests and APK
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.readme_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -99,6 +119,8 @@ jobs:
 
   device-tests:
     name: Emulator and Playwright tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.readme_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
