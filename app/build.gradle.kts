@@ -11,13 +11,13 @@ val signingKeystore = providers.environmentVariable("SIGNING_KEYSTORE_FILE").orN
 val signingPassword = providers.environmentVariable("SIGNING_PASSWORD").orNull
 
 android {
-    namespace = "com.twittergifconverter.android"
+    namespace = "io.github.pasci199601815.twittergifconverter"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "com.twittergifconverter.android"
+        applicationId = "io.github.pasci199601815.twittergifconverter"
         minSdk = 29
         targetSdk = 37
         versionCode = major * 1_000_000 + minor * 1_000 + bugfix

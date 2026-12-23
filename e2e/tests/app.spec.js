@@ -20,7 +20,7 @@ test('sharing opens the app when notifications are off', async ({ app }) => {
 
 test('another app cannot start a conversion through the main screen', async ({ app }) => {
   await app.shell(
-    `am start -W -n ${APP}/com.twittergifconverter.android.MainActivity -a android.intent.action.SEND -t text/plain ` +
+    `am start -W -n ${APP}/io.github.pasci199601815.twittergifconverter.MainActivity -a android.intent.action.SEND -t text/plain ` +
       `--es android.intent.extra.TEXT 'https://x.com/jack/status/20'`,
   );
   await app.see({ text: 'No GIFs yet' });
@@ -118,7 +118,7 @@ test('an update shows its versions, commit and changelog', async ({ app }) => {
   github.update = true;
   await app.openAbout();
   await app.tap('checkUpdate');
-  await app.see({ res: 'oldVersion', text: '1.0.0' });
+  await app.see({ res: 'oldVersion', text: '1.0.1' });
   await app.see({ res: 'newVersion', text: '99.1.0' });
   await app.see({ res: 'commit', text: 'abcdef1' });
   await app.see({ text: 'Smaller files' });

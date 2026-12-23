@@ -1,0 +1,110 @@
+package io.github.pasci199601815.twittergifconverter.work
+
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.ListenableWorker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
+import io.github.pasci199601815.twittergifconverter.ConversionError
+import io.github.pasci199601815.twittergifconverter.GifPipeline
+import io.github.pasci199601815.twittergifconverter.convert.GifEncoder
+import io.github.pasci199601815.twittergifconverter.post.PostApi
+import io.github.pasci199601815.twittergifconverter.save.GifStore
+import io.github.pasci199601815.twittergifconverter.settings.Settings
+import io.github.pasci199601815.twittergifconverter.settings.SettingsRepository
+import java.io.File
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+/** Runs the real worker, lookup, download and storage code; only ffmpeg is faked. */
+@RunWith(AndroidJUnit4::class)
+class ConvertWorkerTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val server = MockWebServer()
+    private var media = "[]"
+    private val encoded = mutableListOf<Pair<String, Settings>>()
+    private val encoder = GifEncoder { input, output, settings, onProgress ->
+        encoded += input.readText() to settings
+        onProgress(50)
+        output.writeText("GIF89a")
+    }
+
+    @Before
+    fun start() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (val path = request.url.encodedPath) {
+                "/fx/status/20" ->
+                    MockResponse(body = """{"tweet":{"author":{"screen_name":"jack"},"media":{"all":$media}}}""")
+                "/1.mp4", "/2.mp4" -> MockResponse(body = "video$path")
+                else -> MockResponse(code = 500)
+            }
+        }
+        server.start()
+    }
+
+    @After
+    fun stop() = server.close()
+
+    @Test
+    fun `converts and saves every gif of the post`() = runTest {
+        media = listOf("1", "2").joinToString(",", "[", "]") { """{"type":"gif","url":"${server.url("/$it.mp4")}"}""" }
+
+        val result = worker("https://vxtwitter.com/jack/status/20").doWork()
+
+        assertTrue(result.toString(), result is ListenableWorker.Result.Success)
+        assertEquals(2, result.outputData.getStringArray(ConvertWorker.GIFS)?.size)
+        assertEquals(listOf("video/1.mp4", "video/2.mp4"), encoded.map { it.first })
+        assertEquals(Settings(), encoded.first().second)
+        assertEquals("Temporary files are left", emptyList<String>(), cache.list().orEmpty().toList())
+    }
+
+    @Test
+    fun `reports why it failed`() = runTest {
+        val result = worker("https://x.com/jack/status/20").doWork()
+
+        assertTrue(result.toString(), result is ListenableWorker.Result.Failure)
+        assertEquals(ConversionError.NO_GIF.name, result.outputData.getString(ConvertWorker.ERROR))
+    }
+
+    private val cache by lazy { folder.newFolder("cache") }
+
+    private fun TestScope.worker(link: String): ConvertWorker {
+        val base = server.url("/").toString()
+        val api = PostApi(OkHttpClient(), "${base}fx", "${base}vx", "test")
+        val pipeline = GifPipeline(api, encoder, GifStore(context), cache)
+        val settings = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "test.preferences_pb") },
+        )
+        return TestListenableWorkerBuilder<ConvertWorker>(context, workDataOf(ConvertWorker.LINK to link))
+            .setWorkerFactory(object : WorkerFactory() {
+                override fun createWorker(
+                    appContext: Context,
+                    workerClassName: String,
+                    workerParameters: WorkerParameters,
+                ) = ConvertWorker(appContext, workerParameters, pipeline, settings)
+            })
+            .build()
+    }
+}

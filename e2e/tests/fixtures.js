@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { _android as android, test as base, expect } from '@playwright/test';
 
-export const APP = 'com.twittergifconverter.android.e2e';
-const ACTIVITY = 'com.twittergifconverter.android.MainActivity';
-const SHARE_ACTIVITY = 'com.twittergifconverter.android.ShareActivity';
+export const APP = 'io.github.pasci199601815.twittergifconverter.e2e';
+const ACTIVITY = 'io.github.pasci199601815.twittergifconverter.MainActivity';
+const SHARE_ACTIVITY = 'io.github.pasci199601815.twittergifconverter.ShareActivity';
 const APK = '../app/build/outputs/apk/e2e/app-e2e.apk';
 const CLIP = readFileSync('../app/src/androidTest/assets/clip.mp4');
 const PORT = 8099;
