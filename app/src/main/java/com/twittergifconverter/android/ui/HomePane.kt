@@ -211,11 +211,7 @@ private fun Context.openGif(uri: Uri) {
     val intent = Intent(Intent.ACTION_VIEW)
         .setDataAndType(uri, GifStore.MIME_TYPE)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.no_app, Toast.LENGTH_LONG).show()
-    }
+    startOrExplain(intent)
 }
 
 private fun Context.shareGifs(uris: List<Uri>) {
@@ -229,5 +225,18 @@ private fun Context.shareGifs(uris: List<Uri>) {
     intent.clipData = ClipData.newRawUri(null, uris.first()).apply {
         uris.drop(1).forEach { addItem(ClipData.Item(it)) }
     }
-    startActivity(Intent.createChooser(intent, null))
+    startOrExplain(Intent.createChooser(intent, null))
+}
+
+private fun Context.startOrExplain(intent: Intent) {
+    val problem = try {
+        startActivity(intent)
+        return
+    } catch (_: ActivityNotFoundException) {
+        R.string.no_app
+    } catch (_: SecurityException) {
+        // Deleting a chosen folder also removes the app's access to the GIFs in it.
+        R.string.gif_gone
+    }
+    Toast.makeText(this, problem, Toast.LENGTH_LONG).show()
 }
