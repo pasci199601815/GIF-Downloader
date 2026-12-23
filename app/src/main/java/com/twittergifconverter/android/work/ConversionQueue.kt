@@ -4,17 +4,26 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.await
 import androidx.work.workDataOf
 import com.twittergifconverter.android.ConversionError
 import com.twittergifconverter.android.Stage
 import com.twittergifconverter.android.post.PostLink
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class Conversion(val id: UUID, val link: String, val addedAt: Long, val state: State) {
     sealed interface State {
@@ -29,6 +38,8 @@ data class Conversion(val id: UUID, val link: String, val addedAt: Long, val sta
 /** Conversions run in WorkManager, so they finish even when the user goes straight back to X. */
 class ConversionQueue(context: Context) {
     private val workManager = WorkManager.getInstance(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val adding = Mutex()
 
     val conversions: Flow<List<Conversion>> = workManager.getWorkInfosByTagFlow(ConvertWorker.TAG).map { works ->
         works.map(::toConversion).sortedByDescending { it.addedAt }
@@ -45,9 +56,19 @@ class ConversionQueue(context: Context) {
             .addTag(LINK_TAG + link)
             .addTag(TIME_TAG + System.currentTimeMillis())
             .build()
-        // KEEP ignores a second share of the same post while the first one is still running.
-        workManager.enqueueUniqueWork(link, ExistingWorkPolicy.KEEP, request)
+        scope.launch { adding.withLock { enqueue(link, request) } }
         return true
+    }
+
+    /**
+     * Ignores a second share of a post while the first one is still running. WorkManager deletes finished work when its
+     * unique name is used again, so the name changes after each saved GIF: only failed attempts are replaced.
+     */
+    private suspend fun enqueue(link: String, request: OneTimeWorkRequest) {
+        val earlier = workManager.getWorkInfosByTagFlow(LINK_TAG + link).first()
+        if (earlier.any { !it.state.isFinished }) return
+        val lastSaved = earlier.filter { it.state == WorkInfo.State.SUCCEEDED }.maxByOrNull { it.addedAt }
+        workManager.enqueueUniqueWork("$link#${lastSaved?.id}", ExistingWorkPolicy.KEEP, request).await()
     }
 
     fun cancel(id: UUID) {
@@ -61,7 +82,7 @@ class ConversionQueue(context: Context) {
     private fun toConversion(work: WorkInfo) = Conversion(
         id = work.id,
         link = work.tagValue(LINK_TAG).orEmpty(),
-        addedAt = work.tagValue(TIME_TAG)?.toLong() ?: 0,
+        addedAt = work.addedAt,
         state = when (work.state) {
             WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> Conversion.State.Waiting
             WorkInfo.State.RUNNING -> Conversion.State.Running(
@@ -77,6 +98,8 @@ class ConversionQueue(context: Context) {
             WorkInfo.State.CANCELLED -> Conversion.State.Cancelled
         },
     )
+
+    private val WorkInfo.addedAt get() = tagValue(TIME_TAG)?.toLong() ?: 0
 
     private fun WorkInfo.tagValue(prefix: String) = tags.find { it.startsWith(prefix) }?.removePrefix(prefix)
 
