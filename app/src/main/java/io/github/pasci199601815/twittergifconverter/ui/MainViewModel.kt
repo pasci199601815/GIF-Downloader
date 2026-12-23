@@ -53,7 +53,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun convert(text: String): Boolean {
-        val added = app.queue.add(text)
+        val added = app.queue.add(text, settings.value ?: return false)
         if (added) editLink("")
         return added
     }

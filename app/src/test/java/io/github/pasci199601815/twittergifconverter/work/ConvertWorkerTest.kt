@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.Data
 import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
@@ -15,6 +16,8 @@ import io.github.pasci199601815.twittergifconverter.GifPipeline
 import io.github.pasci199601815.twittergifconverter.convert.GifEncoder
 import io.github.pasci199601815.twittergifconverter.post.PostApi
 import io.github.pasci199601815.twittergifconverter.save.GifStore
+import io.github.pasci199601815.twittergifconverter.settings.FrameRate
+import io.github.pasci199601815.twittergifconverter.settings.Quality
 import io.github.pasci199601815.twittergifconverter.settings.Settings
 import io.github.pasci199601815.twittergifconverter.settings.SettingsRepository
 import java.io.File
@@ -71,7 +74,7 @@ class ConvertWorkerTest {
     fun `converts and saves every gif of the post`() = runTest {
         media = listOf("1", "2").joinToString(",", "[", "]") { """{"type":"gif","url":"${server.url("/$it.mp4")}"}""" }
 
-        val result = worker("https://vxtwitter.com/jack/status/20").doWork()
+        val result = worker(workDataOf(ConvertWorker.LINK to "https://vxtwitter.com/jack/status/20")).doWork()
 
         assertTrue(result.toString(), result is ListenableWorker.Result.Success)
         assertEquals(2, result.outputData.getStringArray(ConvertWorker.GIFS)?.size)
@@ -81,8 +84,18 @@ class ConvertWorkerTest {
     }
 
     @Test
+    fun `uses the settings it was queued with`() = runTest {
+        media = """[{"type":"gif","url":"${server.url("/1.mp4")}"}]"""
+        val queued = Settings(quality = Quality.SMALL, frameRate = FrameRate.FPS_10)
+
+        worker(ConvertWorker.input("https://x.com/jack/status/20", queued)).doWork()
+
+        assertEquals(listOf(queued), encoded.map { it.second })
+    }
+
+    @Test
     fun `reports why it failed`() = runTest {
-        val result = worker("https://x.com/jack/status/20").doWork()
+        val result = worker(workDataOf(ConvertWorker.LINK to "https://x.com/jack/status/20")).doWork()
 
         assertTrue(result.toString(), result is ListenableWorker.Result.Failure)
         assertEquals(ConversionError.NO_GIF.name, result.outputData.getString(ConvertWorker.ERROR))
@@ -90,14 +103,14 @@ class ConvertWorkerTest {
 
     private val cache by lazy { folder.newFolder("cache") }
 
-    private fun TestScope.worker(link: String): ConvertWorker {
+    private fun TestScope.worker(input: Data): ConvertWorker {
         val base = server.url("/").toString()
         val api = PostApi(OkHttpClient(), "${base}fx", "${base}vx", "test")
         val pipeline = GifPipeline(api, encoder, GifStore(context), cache)
         val settings = SettingsRepository(
             PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "test.preferences_pb") },
         )
-        return TestListenableWorkerBuilder<ConvertWorker>(context, workDataOf(ConvertWorker.LINK to link))
+        return TestListenableWorkerBuilder<ConvertWorker>(context, input)
             .setWorkerFactory(object : WorkerFactory() {
                 override fun createWorker(
                     appContext: Context,

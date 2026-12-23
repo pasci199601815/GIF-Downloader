@@ -19,13 +19,14 @@ class ShareActivity : Activity() {
         super.onCreate(savedInstanceState)
         val app = application as App
         val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        val settings = runBlocking { app.settings.settings.first() }
         when {
             !PostLink.isSupported(text) -> openApp(MainActivity.SHOW_LINK, text)
-            runBlocking { app.settings.settings.first() }.askBeforeSaving ->
+            settings.askBeforeSaving ->
                 startActivity(Intent(this, AskActivity::class.java).putExtra(Intent.EXTRA_TEXT, text))
             !app.shareLimit.allow() -> openApp(MainActivity.SHOW_LINK, text)
             else -> {
-                app.queue.add(text)
+                app.queue.add(text, settings)
                 if (Notifications(this).canShowResults()) {
                     Toast.makeText(this, R.string.share_started, Toast.LENGTH_SHORT).show()
                 } else {

@@ -12,6 +12,9 @@ import io.github.pasci199601815.twittergifconverter.ConversionError
 import io.github.pasci199601815.twittergifconverter.ConversionException
 import io.github.pasci199601815.twittergifconverter.GifPipeline
 import io.github.pasci199601815.twittergifconverter.Stage
+import io.github.pasci199601815.twittergifconverter.settings.FrameRate
+import io.github.pasci199601815.twittergifconverter.settings.Quality
+import io.github.pasci199601815.twittergifconverter.settings.Settings
 import io.github.pasci199601815.twittergifconverter.settings.SettingsRepository
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,10 +63,19 @@ class ConvertWorker(
             }
         }
         try {
-            pipeline.run(link, settings.settings.first()) { stage, percent -> progress.value = stage to percent }
+            pipeline.run(link, inputSettings() ?: settings.settings.first()) { stage, percent -> progress.value = stage to percent }
         } finally {
             reporter.cancel()
         }
+    }
+
+    /** Null for conversions queued by 1.0.1, which did not keep their settings. */
+    private fun inputSettings(): Settings? {
+        return Settings(
+            quality = Quality.valueOf(inputData.getString(QUALITY) ?: return null),
+            frameRate = FrameRate.valueOf(inputData.getString(FRAME_RATE) ?: return null),
+            folder = inputData.getString(FOLDER),
+        )
     }
 
     private fun foregroundInfo(stage: Stage, percent: Int?) = ForegroundInfo(
@@ -79,5 +91,15 @@ class ConvertWorker(
         const val PERCENT = "percent"
         const val GIFS = "gifs"
         const val ERROR = "error"
+        private const val QUALITY = "quality"
+        private const val FRAME_RATE = "frame_rate"
+        private const val FOLDER = "folder"
+
+        fun input(link: String, settings: Settings) = workDataOf(
+            LINK to link,
+            QUALITY to settings.quality.name,
+            FRAME_RATE to settings.frameRate.name,
+            FOLDER to settings.folder,
+        )
     }
 }
