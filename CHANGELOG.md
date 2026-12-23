@@ -2,12 +2,16 @@
 
 The app shows the section of the newest version when it offers an update.
 
-## 1.0.1
+## 1.0.2
 
 - Ask before saving: sharing a post now shows its link with the quality, frame rate and folder before the GIF is saved
 - "Don't ask again" brings back saving with one tap, and Settings has a switch to turn asking on again
 - Fixed: a shared link that needs correcting no longer stays hidden behind the settings
 - Automatic tagging: each new version is now tagged and released by CI as soon as it is merged
+
+## 1.0.1
+
+- New package name: `io.github.pasci199601815.twittergifconverter`. Android treats this as a separate app, so uninstall 1.0.0 and choose your settings again. Saved GIFs are kept.
 
 ## 1.0.0
 

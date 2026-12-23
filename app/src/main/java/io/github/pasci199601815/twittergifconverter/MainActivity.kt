@@ -1,0 +1,89 @@
+package io.github.pasci199601815.twittergifconverter
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.pasci199601815.twittergifconverter.ui.AppScreen
+import io.github.pasci199601815.twittergifconverter.ui.AppTheme
+import io.github.pasci199601815.twittergifconverter.ui.MainViewModel
+import io.github.pasci199601815.twittergifconverter.ui.isDark
+
+class MainActivity : ComponentActivity() {
+    private val viewModel by viewModels<MainViewModel>()
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) handleShare(intent)
+        setContent {
+            // Drawing nothing until the settings are read avoids a flash of the wrong theme.
+            val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
+            val dark = settings.theme.isDark()
+            LaunchedEffect(dark) {
+                val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(bars, bars)
+            }
+            val conversions by viewModel.conversions.collectAsStateWithLifecycle()
+            AppTheme(dark) {
+                AppScreen(viewModel, settings, conversions, onConvert = ::convert)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as App).isMainScreenVisible = true
+    }
+
+    override fun onStop() {
+        (application as App).isMainScreenVisible = false
+        super.onStop()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShare(intent)
+    }
+
+    /** Other apps can send these too, so they must never start a conversion. */
+    private fun handleShare(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            ASK_NOTIFICATIONS -> askForNotifications()
+            SHOW_LINK -> viewModel.showLink(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
+        }
+    }
+
+    private fun convert(text: String): Boolean {
+        val added = viewModel.convert(text)
+        if (added) askForNotifications()
+        return added
+    }
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    companion object {
+        const val ASK_NOTIFICATIONS = "io.github.pasci199601815.twittergifconverter.ASK_NOTIFICATIONS"
+        const val SHOW_LINK = "io.github.pasci199601815.twittergifconverter.SHOW_LINK"
+    }
+}

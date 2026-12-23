@@ -62,7 +62,7 @@ test('sharing opens the app when notifications are off', async ({ app }) => {
 
 test('another app cannot start a conversion through the main screen', async ({ app }) => {
   await app.shell(
-    `am start -W -n ${APP}/com.twittergifconverter.android.MainActivity -a android.intent.action.SEND -t text/plain ` +
+    `am start -W -n ${APP}/io.github.pasci199601815.twittergifconverter.MainActivity -a android.intent.action.SEND -t text/plain ` +
       `--es android.intent.extra.TEXT 'https://x.com/jack/status/20'`,
   );
   await app.see({ text: 'No GIFs yet' });
