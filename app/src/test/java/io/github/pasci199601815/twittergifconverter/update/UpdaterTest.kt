@@ -70,6 +70,16 @@ class UpdaterTest {
         assertEquals(UpdateState.Idle, updater.state.value)
     }
 
+    @Test
+    fun `forgets that there was no update`() = runBlocking {
+        answer.countDown()
+        updater.check()
+        assertEquals(UpdateState.UpToDate, updater.state.value)
+
+        updater.forgetResult()
+        assertEquals(UpdateState.Idle, updater.state.value)
+    }
+
     private suspend fun cancelWhileWaiting(alsoDo: () -> Unit = {}, block: suspend () -> Unit) {
         val job = CoroutineScope(Dispatchers.Default).launch { block() }
         requested.await()

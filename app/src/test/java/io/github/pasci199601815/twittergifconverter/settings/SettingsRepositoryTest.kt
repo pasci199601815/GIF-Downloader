@@ -21,9 +21,9 @@ class SettingsRepositoryTest {
         PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "test.preferences_pb") }
 
     @Test
-    fun `starts with the highest quality and the system theme`() = runTest {
+    fun `starts with the highest quality, the system theme and asking before saving`() = runTest {
         assertEquals(
-            Settings(Quality.BEST, FrameRate.ORIGINAL, ThemeMode.SYSTEM, folder = null),
+            Settings(Quality.BEST, FrameRate.ORIGINAL, ThemeMode.SYSTEM, folder = null, askBeforeSaving = true),
             SettingsRepository(store()).settings.first(),
         )
     }
@@ -35,8 +35,9 @@ class SettingsRepositoryTest {
         repository.setFrameRate(FrameRate.FPS_10)
         repository.setTheme(ThemeMode.DARK)
         repository.setFolder("content://tree")
+        repository.setAskBeforeSaving(false)
         assertEquals(
-            Settings(Quality.SMALL, FrameRate.FPS_10, ThemeMode.DARK, "content://tree"),
+            Settings(Quality.SMALL, FrameRate.FPS_10, ThemeMode.DARK, "content://tree", askBeforeSaving = false),
             repository.settings.first(),
         )
         repository.setFolder(null)

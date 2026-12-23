@@ -30,10 +30,17 @@
         </activity>
 
         <activity
+            android:name=".AskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.TwitterGifConverter.Ask" />
+        <activity
             android:name=".ShareActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:noHistory="true"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay">
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />

@@ -10,10 +10,10 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
-import androidx.work.workDataOf
 import io.github.pasci199601815.twittergifconverter.ConversionError
 import io.github.pasci199601815.twittergifconverter.Stage
 import io.github.pasci199601815.twittergifconverter.post.PostLink
+import io.github.pasci199601815.twittergifconverter.settings.Settings
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,12 +45,12 @@ class ConversionQueue(context: Context) {
         works.map(::toConversion).sortedByDescending { it.addedAt }
     }
 
-    /** Returns false when [text] holds no link to a post. */
-    fun add(text: String): Boolean {
+    /** Keeps [settings] with the conversion. Returns false when [text] holds no link to a post. */
+    fun add(text: String, settings: Settings): Boolean {
         val postId = PostLink.findPostId(text)
         val link = postId?.let { "https://x.com/i/status/$it" } ?: PostLink.findShortLink(text) ?: return false
         val request = OneTimeWorkRequestBuilder<ConvertWorker>()
-            .setInputData(workDataOf(ConvertWorker.LINK to link))
+            .setInputData(ConvertWorker.input(link, settings))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .addTag(ConvertWorker.TAG)
             .addTag(LINK_TAG + link)

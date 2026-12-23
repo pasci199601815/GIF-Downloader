@@ -37,6 +37,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var isBadLink by mutableStateOf(false)
         private set
 
+    var settingsOpen by mutableStateOf(false)
+        private set
+
     private var download: Job? = null
 
     fun editLink(text: String) {
@@ -47,10 +50,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun showLink(text: String) {
         link = text
         isBadLink = !PostLink.isSupported(text)
+        settingsOpen = false
+    }
+
+    fun openSettings() {
+        forgetUpdateCheck()
+        settingsOpen = true
+    }
+
+    fun closeSettings() {
+        settingsOpen = false
     }
 
     fun convert(text: String): Boolean {
-        val added = app.queue.add(text)
+        val added = app.queue.add(text, settings.value ?: return false)
         if (added) editLink("")
         return added
     }
@@ -62,6 +75,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val update: StateFlow<UpdateState> = app.updater.state
 
     fun checkForUpdate() = save { app.updater.check() }
+
+    fun forgetUpdateCheck() = app.updater.forgetResult()
 
     fun installUpdate(update: Update) {
         download = viewModelScope.launch { app.updater.install(update) }
@@ -77,6 +92,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setFrameRate(value: FrameRate) = save { app.settings.setFrameRate(value) }
 
     fun setTheme(value: ThemeMode) = save { app.settings.setTheme(value) }
+
+    fun setAskBeforeSaving(value: Boolean) = app.applicationScope.launch { app.settings.setAskBeforeSaving(value) }
 
     fun setFolder(uri: Uri?) {
         if (uri != null) {

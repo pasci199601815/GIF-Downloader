@@ -1,8 +1,6 @@
 package io.github.pasci199601815.twittergifconverter.work
 
 import android.Manifest
-import android.app.ActivityManager
-import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -15,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.WorkManager
+import io.github.pasci199601815.twittergifconverter.App
 import io.github.pasci199601815.twittergifconverter.ConversionError
 import io.github.pasci199601815.twittergifconverter.MainActivity
 import io.github.pasci199601815.twittergifconverter.R
@@ -66,13 +65,8 @@ class Notifications(private val context: Context) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
-        if (!allowed || isAppVisible()) return
+        if (!allowed || (context.applicationContext as App).isMainScreenVisible) return
         manager.notify(workId.toString(), 0, builder(RESULTS, text).setAutoCancel(true).build())
-    }
-
-    private fun isAppVisible(): Boolean {
-        val process = RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
-        return process.importance == RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private fun builder(channel: String, title: String) = NotificationCompat.Builder(context, channel)

@@ -12,14 +12,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.pasci199601815.twittergifconverter.settings.ThemeMode
 import io.github.pasci199601815.twittergifconverter.ui.AppScreen
 import io.github.pasci199601815.twittergifconverter.ui.AppTheme
 import io.github.pasci199601815.twittergifconverter.ui.MainViewModel
+import io.github.pasci199601815.twittergifconverter.ui.isDark
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<MainViewModel>()
@@ -32,11 +31,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // Drawing nothing until the settings are read avoids a flash of the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
-            val dark = when (settings.theme) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-            }
+            val dark = settings.theme.isDark()
             LaunchedEffect(dark) {
                 val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
                 enableEdgeToEdge(bars, bars)
@@ -46,6 +41,22 @@ class MainActivity : ComponentActivity() {
                 AppScreen(viewModel, settings, conversions, onConvert = ::convert)
             }
         }
+    }
+
+    /** An unfolded screen always shows the settings, so coming back to the app counts as opening them. */
+    override fun onRestart() {
+        super.onRestart()
+        viewModel.forgetUpdateCheck()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as App).isMainScreenVisible = true
+    }
+
+    override fun onStop() {
+        (application as App).isMainScreenVisible = false
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

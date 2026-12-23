@@ -7,11 +7,13 @@ X (Twitter) stores GIFs as MP4 videos. This Android app turns them back into rea
 1. In X, tap **Share** on a post with a GIF and choose **Save as GIF**. You can also paste a link in the app.
 2. The app downloads the video, converts it with FFmpeg and saves the GIF to `Pictures/Twitter GIFs`.
 
-Sharing keeps you in X: the conversion runs in the background and a notification tells you when the GIF is saved. If notifications are off, the app opens instead.
+A sheet on top of X shows the link and lets you change the quality, frame rate and folder before you save. Tick **Don't ask again** to save shared posts right away; **Settings → Ask before saving** turns the sheet back on.
+
+The conversion runs in the background and a notification tells you when the GIF is saved. If notifications are off, the app opens instead.
 
 Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com or goyimx.com work. Any other site works too if its links contain `/status/<id>`.
 
-**Settings:** GIF quality, maximum frame rate, destination folder, and a light, dark or system theme.
+**Settings:** GIF quality, maximum frame rate, destination folder, asking before a shared post is saved, and a light, dark or system theme.
 
 **Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert.
 
@@ -36,12 +38,9 @@ The UI tests use Playwright's Android support and a local stand-in for the looku
 
 ## Releases
 
-Every commit on `main` produces a signed APK as a workflow artifact. To publish a release:
+Every commit on `main` produces a signed APK as a workflow artifact. To publish a release, set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties`, describe the changes in `CHANGELOG.md` and merge both.
 
-1. Set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties`, describe the changes in `CHANGELOG.md` and merge both.
-2. Tag that commit: `git tag -a v1.2.3 -m v1.2.3 && git push origin v1.2.3`.
-
-CI runs all tests and attaches the APK to a GitHub release, together with the `update.json` that installed apps read to find updates. Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
+If `main` has a version without a tag, CI runs all tests, tags the commit as `v<appVersion>` and attaches the APK to a GitHub release, together with the `update.json` that installed apps read to find updates. Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
 
 ## License
 
