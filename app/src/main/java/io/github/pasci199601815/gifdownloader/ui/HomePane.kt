@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -189,7 +190,7 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
             Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (state is State.Saved) state.gifs.forEach { GifPreview(it) }
+            if (state is State.Saved) Previews(state.gifs)
             Status(state)
             Text(
                 conversion.link.removePrefix("https://"),
@@ -208,6 +209,21 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
             ) {
                 Actions(it, onRetry, onCancel)
             }
+        }
+    }
+}
+
+/** Shows a single GIF large and several GIFs in two columns. */
+@Composable
+private fun Previews(gifs: List<Uri>) {
+    val context = LocalContext.current
+    val columns = if (gifs.size == 1) 1 else 2
+    gifs.withIndex().chunked(columns).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            row.forEach { (index, gif) ->
+                GifPreview(gif, "preview$index", { context.openGif(gif) }, Modifier.weight(1f))
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -247,8 +263,9 @@ private fun Actions(state: State, onRetry: () -> Unit, onCancel: () -> Unit) {
             is State.Failed, is State.Cancelled ->
                 TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
             is State.Saved -> {
-                TextButton({ context.openGif(state.gifs.first()) }, Modifier.testTag("open")) {
-                    Text(stringResource(R.string.open))
+                // With several GIFs, a tap on a preview tells which one to open.
+                state.gifs.singleOrNull()?.let { gif ->
+                    TextButton({ context.openGif(gif) }, Modifier.testTag("open")) { Text(stringResource(R.string.open)) }
                 }
                 TextButton({ context.shareGifs(state.gifs) }, Modifier.testTag("share")) {
                     Text(stringResource(R.string.share))

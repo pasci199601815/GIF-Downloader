@@ -51,6 +51,20 @@ test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
   await app.see({ res: 'status', text: 'GIF saved' });
 });
 
+test('the first start asks for notifications, and a refusal is not asked again', async ({ app }) => {
+  await app.shell(`pm revoke ${APP} android.permission.POST_NOTIFICATIONS`);
+  await app.shell(`pm clear-permission-flags ${APP} android.permission.POST_NOTIFICATIONS user-set user-fixed`);
+  await app.launch();
+  await expect.poll(() => app.topActivity()).toContain('permissioncontroller');
+  await app.device.tap({ res: 'com.android.permissioncontroller:id/permission_deny_button' });
+  await expect.poll(() => app.topActivity()).toContain('MainActivity');
+
+  await app.shell(`am force-stop ${APP}`);
+  await app.launch();
+  await app.see({ res: 'link' });
+  expect(await app.topActivity()).toContain('MainActivity');
+});
+
 test('sharing opens the app when notifications are off', async ({ app }) => {
   await app.stopAsking();
   await app.shell(`pm revoke ${APP} android.permission.POST_NOTIFICATIONS`);
@@ -94,6 +108,27 @@ test('a typed link is saved as a GIF', async ({ app }) => {
   await app.tap('convert');
   await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
   expect(await app.savedGifs()).toHaveLength(1);
+});
+
+test('a post with several GIFs shows each of them, and a tap opens the right one', async ({ app }) => {
+  await app.open();
+  await app.fill('link', 'https://x.com/jack/status/40');
+  await app.tap('convert');
+  await app.see({ res: 'status', text: '3 GIFs saved' }, 60_000);
+  expect(await app.savedGifs()).toHaveLength(3);
+
+  await app.see({ res: 'preview2' });
+  const [first, second, third, status] = await Promise.all(['preview0', 'preview1', 'preview2', 'status'].map((tag) => app.area(tag)));
+  expect(second.left).toBeGreaterThanOrEqual(first.right);
+  expect(third.top).toBeGreaterThanOrEqual(first.bottom);
+  expect(status.top).toBeGreaterThanOrEqual(third.bottom);
+
+  const ids = await app.shell('content query --uri content://media/external/images/media --projection _id:_display_name');
+  const [, id] = /_id=(\d+), _display_name=jack_40_3\.gif/.exec(ids);
+  await app.tap('preview2');
+  await expect
+    .poll(() => app.shell('dumpsys activity activities | grep act=android.intent.action.VIEW'))
+    .toContain(`/images/media/${id} typ=image/gif`);
 });
 
 test('a link that is not a post is rejected', async ({ app }) => {
