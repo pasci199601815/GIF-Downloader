@@ -95,9 +95,17 @@
     <string name="update_released">Released %1$s</string>
     <string name="update_open_release">Open the release on GitHub</string>
     <string name="update_downloading">Downloading: %1$d%%</string>
+    <string name="update_downloading_title">Downloading the update</string>
+    <string name="update_installing">Installing. The app closes when it is done</string>
+    <string name="update_allow">Android opens its settings first. Allow installs there and come back. This is only needed once.</string>
+    <string name="update_saved">The update is ready to install</string>
+    <string name="update_not_installed">Not installed. The update is still saved</string>
+    <string name="update_no_storage">Not enough free storage to install the update</string>
+    <string name="update_done">Updated to version %1$s</string>
     <string name="update_failed">The update could not be downloaded</string>
     <string name="changelog">What\'s new</string>
     <string name="install">Install</string>
+    <string name="install_again">Install again</string>
     <string name="later">Later</string>
 
     <string name="error_bad_link">This is not a link to a post</string>
@@ -112,4 +120,5 @@
 
     <string name="channel_progress">Conversion progress</string>
     <string name="channel_results">Finished GIFs</string>
+    <string name="channel_updates">App updates</string>
 </resources>

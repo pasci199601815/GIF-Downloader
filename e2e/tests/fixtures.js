@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { _android as android, test as base, expect } from '@playwright/test';
@@ -18,14 +19,19 @@ const UPDATE = {
   released: '2026-12-24T12:51:00Z',
   changelog: '- Faster conversion\n- Smaller files',
   apk: 'app.apk',
+  sha256: createHash('sha256').update(readFileSync(APK)).digest('hex'),
 };
 const UPDATE_PATHS = {
   manifest: '/repo/releases/latest/download/update.json',
   apk: '/repo/releases/download/v99.1.0/app.apk',
 };
 
-/** The stand-in for GitHub: `update` and `apk` switch the manifest and the download on, `requests` lists the paths asked for. */
-export const github = { update: false, apk: false, requests: [] };
+/**
+ * The stand-in for GitHub: `update` and `apk` switch the manifest and the download on, `slow` makes the download take a few
+ * seconds and `requests` lists the paths asked for.
+ */
+export const github = { update: false, apk: false, slow: false, requests: [] };
+export const apkRequests = () => github.requests.filter((path) => path === UPDATE_PATHS.apk).length;
 
 /** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 only a photo and post 40 three GIFs; all others are missing. */
 function lookupServer() {
@@ -47,7 +53,12 @@ function lookupServer() {
     } else if (request.url === UPDATE_PATHS.apk && github.apk) {
       const apk = readFileSync(APK);
       response.setHeader('Content-Length', apk.length);
-      response.end(apk);
+      if (github.slow) {
+        response.write(apk.subarray(0, apk.length / 2));
+        setTimeout(() => response.end(apk.subarray(apk.length / 2)), 8_000);
+      } else {
+        response.end(apk);
+      }
     } else if (posts[request.url]) {
       response.end(JSON.stringify(posts[request.url]));
     } else {
@@ -136,6 +147,21 @@ class App {
     await this.see({ res: 'aboutPane' });
   }
 
+  /** Whether Android lets the app install updates. A cleared app would keep the answer of an earlier test. */
+  async allowInstalls(mode) {
+    await this.shell(`appops set ${APP} REQUEST_INSTALL_PACKAGES ${mode}`);
+  }
+
+  /** Android asks about an update that follows too soon after the last one. */
+  async askBeforeInstalls(ask) {
+    await this.shell(`pm set-silent-updates-policy --throttle-time ${ask ? 3600 : 0}`);
+  }
+
+  /** Changes each time the app is installed. */
+  async installTime() {
+    return this.shell(`dumpsys package ${APP} | grep lastUpdateTime`);
+  }
+
   async scrollDown() {
     for (let i = 0; i < 2; i++) await this.shell('input swipe 540 1800 540 400 150');
   }
@@ -166,6 +192,7 @@ export const test = base.extend({
       adb('shell', 'settings put global animator_duration_scale 0');
       await use(device);
       adb('shell', 'settings put global animator_duration_scale 1');
+      adb('shell', 'pm set-silent-updates-policy --reset || true'); // Fails although it resets them.
       await device.close();
       server.close();
     },
@@ -174,8 +201,10 @@ export const test = base.extend({
 
   app: async ({ phone }, use, testInfo) => {
     const app = new App(phone);
-    Object.assign(github, { update: false, apk: false, requests: [] });
+    Object.assign(github, { update: false, apk: false, slow: false, requests: [] });
     await app.shell(`pm clear ${APP}`);
+    await app.allowInstalls('default');
+    await app.askBeforeInstalls(false);
     await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     await app.shell("rm -f '/sdcard/Pictures/GIFs/'jack_* /sdcard/Documents/jack_*");
     await use(app);

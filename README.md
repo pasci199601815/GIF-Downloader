@@ -19,7 +19,7 @@ Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter
 
 **Help:** the **?** button at the top explains the steps, and the **i** button shows the version, updates, privacy and libraries.
 
-**Updates:** **i (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it.
+**Updates:** **i (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it. The first time, Android asks you to allow installs from this app. The download continues when you leave the app and stays saved until it is installed. Android 12 and newer usually install it without another question.
 
 ## Install
 
@@ -44,7 +44,7 @@ CI runs all of these on every pull request, except on those that only change `RE
 
 Every commit on `main` produces a signed APK as a workflow artifact. To publish a release, set `appVersion=<major>.<minor>.<bugfix>` in `gradle.properties`, describe the changes in `CHANGELOG.md` and merge both.
 
-If `main` has a version without a tag, CI runs all tests, tags the commit as `v<appVersion>` and attaches the APK to a GitHub release, together with the `update.json` that installed apps read to find updates. Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
+If `main` has a version without a tag, CI runs all tests, tags the commit as `v<appVersion>` and attaches the APK to a GitHub release, together with the `update.json` that installed apps read to find updates and to check the download (`sha256`). Signing uses the repository secrets `SIGNING_KEYSTORE_BASE64` (a PKCS12 file with the key alias `release`) and `SIGNING_PASSWORD`. Updates only install over an older version if the key stays the same.
 
 ## License
 

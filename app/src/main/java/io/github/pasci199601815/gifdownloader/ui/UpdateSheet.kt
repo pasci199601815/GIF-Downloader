@@ -1,6 +1,7 @@
 package io.github.pasci199601815.gifdownloader.ui
 
 import android.text.format.DateUtils
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -50,12 +51,15 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.pasci199601815.gifdownloader.BuildConfig
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.update.Update
+import io.github.pasci199601815.gifdownloader.update.UpdateNotice
 import io.github.pasci199601815.gifdownloader.update.UpdateState
+import io.github.pasci199601815.gifdownloader.update.UpdateStep
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -195,34 +199,65 @@ private fun Changelog(text: String) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Actions(state: UpdateState.Available, onInstall: () -> Unit, onLater: () -> Unit) {
+    val context = LocalContext.current
+    val allowed = remember(state) { context.packageManager.canRequestPackageInstalls() }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AnimatedVisibility(state.failed) {
+        state.notice?.let {
             Text(
-                stringResource(R.string.update_failed),
-                Modifier.testTag("updateError"),
-                color = MaterialTheme.colorScheme.error,
+                stringResource(it.text),
+                Modifier.testTag("updateNotice"),
+                color = if (it == UpdateNotice.SAVED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
             )
         }
-        AnimatedContent(state.progress != null, transitionSpec = contentChange(), label = "install") { downloading ->
-            if (downloading) {
-                val progress by animateFloatAsState(state.progress ?: 1f, label = "download")
-                Column(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth())
-                    Hint(stringResource(R.string.update_downloading, (progress * 100).toInt()))
-                }
+        AnimatedContent(state.step, transitionSpec = contentChange(), contentKey = { it != null }, label = "install") { step ->
+            if (step != null) {
+                Progress(step)
             } else {
-                Button(onInstall, ButtonDefaults.shapes(), Modifier.fillMaxWidth().testTag("install")) {
-                    Text(stringResource(if (state.failed) R.string.retry else R.string.install))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!allowed) Hint(stringResource(R.string.update_allow))
+                    Button(onInstall, ButtonDefaults.shapes(), Modifier.fillMaxWidth().testTag("install")) {
+                        Text(stringResource(state.notice.button))
+                    }
                 }
             }
         }
-        TextButton(onLater, ButtonDefaults.shapes(), Modifier.testTag("later")) {
-            Text(stringResource(if (state.progress == null) R.string.later else R.string.cancel))
+        // Android offers no way to stop an install that has begun.
+        if (state.step != UpdateStep.Installing) {
+            TextButton(onLater, ButtonDefaults.shapes(), Modifier.testTag("later")) {
+                Text(stringResource(if (state.step == null) R.string.later else R.string.cancel))
+            }
+        }
+    }
+}
+
+@get:StringRes
+private val UpdateNotice?.button
+    get() = when (this) {
+        null, UpdateNotice.SAVED -> R.string.install
+        UpdateNotice.DOWNLOAD_FAILED -> R.string.retry
+        UpdateNotice.NOT_INSTALLED, UpdateNotice.NO_STORAGE -> R.string.install_again
+    }
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Progress(step: UpdateStep) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when (step) {
+            is UpdateStep.Downloading -> {
+                val progress by animateFloatAsState(step.percent / 100f, label = "download")
+                LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth())
+                Hint(stringResource(R.string.update_downloading, (progress * 100).toInt()))
+            }
+            UpdateStep.Installing -> {
+                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                Hint(stringResource(R.string.update_installing))
+            }
         }
     }
 }
