@@ -5,8 +5,8 @@ The app shows the section of the newest version when it offers an update.
 ## 2.0.0
 
 - New name: Twitter GIF Converter is now GIF Downloader, with a new icon. It still supports X (Twitter) only for now
-- New package name: `io.github.pasci199601815.gifdownloader`. Android installs it as a separate app, so uninstall Twitter GIF Converter afterwards and choose your settings again
-- New GIFs are saved to `Pictures/GIFs`. GIFs you already saved stay in `Pictures/Twitter GIFs`
+- New package name: io.github.pasci199601815.gifdownloader. Android installs it as a separate app, so uninstall Twitter GIF Converter afterwards and choose your settings again
+- New GIFs are saved to Pictures/GIFs. GIFs you already saved stay in Pictures/Twitter GIFs
 
 ## 1.0.2
 
