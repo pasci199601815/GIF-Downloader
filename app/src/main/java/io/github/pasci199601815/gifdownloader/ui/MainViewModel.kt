@@ -53,8 +53,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun showLink(text: String) {
         link = text
-        isBadLink = !PostLink.isSupported(text)
+        checkLink()
         page = null
+    }
+
+    fun checkLink() {
+        isBadLink = !PostLink.isSupported(link)
     }
 
     fun openPage(target: Page) {

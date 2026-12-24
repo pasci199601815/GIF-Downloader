@@ -206,6 +206,13 @@ test('an unfolded screen shows links and settings side by side', async ({ app })
     await app.see({ res: 'aboutPane' });
     await app.shell('input keyevent BACK');
     await app.see({ res: 'settingsPane' });
+
+    await app.tap('about');
+    await app.see({ res: 'aboutPane' });
+    await app.fill('link', 'https://example.com/');
+    await app.tap('convert');
+    await app.see({ res: 'linkError' });
+    await app.see({ res: 'aboutPane' });
   } finally {
     await app.shell('wm size reset');
     await app.shell('wm density reset');
