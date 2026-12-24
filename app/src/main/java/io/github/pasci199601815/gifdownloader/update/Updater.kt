@@ -95,8 +95,13 @@ class Updater(
 
     /** Downloads [update] if needed and installs it, even when the user leaves the app. */
     fun install(update: Update) {
-        store.wanted = update
         question = null
+        try {
+            store.wanted = update
+        } catch (_: IOException) {
+            mutableState.value = UpdateState.Available(update, notice = UpdateNotice.NO_STORAGE)
+            return
+        }
         mutableState.value = UpdateState.Available(update, firstStep(update))
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK,
