@@ -2,6 +2,12 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.1.0
+
+- New ? button next to the settings: explains step by step how to save a GIF from X
+- New ! button: version, updates, privacy, and the open-source libraries moved there from the settings
+- New animations: the parts of a page appear one after the other, and the back gesture previews the main screen
+
 ## 2.0.2
 
 - The update sheet shows when the new version was released

@@ -17,7 +17,9 @@ Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter
 
 **Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert.
 
-**Updates:** **Settings → About → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it.
+**Help:** the **?** button at the top explains the steps, and the **!** button shows the version, updates, privacy and libraries.
+
+**Updates:** **! (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it.
 
 ## Install
 
@@ -46,7 +48,7 @@ If `main` has a version without a tag, CI runs all tests, tags the commit as `v<
 
 ## License
 
-The code is under the [MIT License](LICENSE). The app lists all libraries and their licenses under **Settings → About**; add new dependencies to `Libraries.kt`.
+The code is under the [MIT License](LICENSE). The app lists all libraries and their licenses under **! (About)**; add new dependencies to `Libraries.kt`.
 
 FFmpeg is included through [ffmpeg-kit](https://github.com/sk3llo/ffmpeg_kit_flutter_android/tree/min) as shared libraries under the LGPL 3.0.
 

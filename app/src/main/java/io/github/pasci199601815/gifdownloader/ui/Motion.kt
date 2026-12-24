@@ -4,7 +4,10 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -28,7 +31,11 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,14 +46,30 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.pasci199601815.gifdownloader.R
 
-/** Moves between two screens at the same level of detail: forward to the left, back to the right. */
-@Composable
+/** Slides a page over the main screen from the right, and back out again. It never fades, so that a back gesture can drag it. */
 fun screenChange(forward: Boolean): ContentTransform {
-    val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-    val direction = if (forward) 1 else -1
-    return (slideInHorizontally(slide) { direction * it / 4 } + fadeIn(fade)) togetherWith
-        (slideOutHorizontally(slide) { -direction * it / 4 } + fadeOut(fade))
+    val slide = tween<IntOffset>(durationMillis = 350, easing = FastOutSlowInEasing)
+    return if (forward) {
+        ContentTransform(slideInHorizontally(slide) { it }, slideOutHorizontally(slide) { -it / 4 }, targetContentZIndex = 1f)
+    } else {
+        ContentTransform(slideInHorizontally(slide) { -it / 4 }, slideOutHorizontally(slide) { it }, targetContentZIndex = 0f)
+    }
+}
+
+/** Lets the parts of a page rise into place one after the other when it opens. */
+@Composable
+fun Modifier.appear(index: Int): Modifier {
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val progress by animateFloatAsState(
+        if (shown) 1f else 0f,
+        tween(durationMillis = 350, delayMillis = index * 50, easing = LinearOutSlowInEasing),
+        label = "appear",
+    )
+    return graphicsLayer {
+        alpha = progress
+        translationY = (1 - progress) * 24.dp.toPx()
+    }
 }
 
 /** Rolls a new text in from below while the old one leaves at the top. */

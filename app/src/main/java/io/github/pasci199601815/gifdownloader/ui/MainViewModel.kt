@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** The screens that open from the top bar. */
+enum class Page { HELP, ABOUT, SETTINGS }
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as App
 
@@ -37,7 +40,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var isBadLink by mutableStateOf(false)
         private set
 
-    var settingsOpen by mutableStateOf(false)
+    /** Null on the main screen. */
+    var page by mutableStateOf<Page?>(null)
         private set
 
     private var download: Job? = null
@@ -50,16 +54,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun showLink(text: String) {
         link = text
         isBadLink = !PostLink.isSupported(text)
-        settingsOpen = false
+        page = null
     }
 
-    fun openSettings() {
+    fun openPage(target: Page) {
         forgetUpdateCheck()
-        settingsOpen = true
+        page = target
     }
 
-    fun closeSettings() {
-        settingsOpen = false
+    fun closePage() {
+        page = null
     }
 
     fun convert(text: String): Boolean {

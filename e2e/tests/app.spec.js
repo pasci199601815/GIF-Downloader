@@ -179,12 +179,32 @@ test('GIFs go to the folder chosen in the system picker', async ({ app }) => {
   expect(await app.savedGifs()).toHaveLength(0);
 });
 
+test('the how-to explains the steps, and back returns to the main screen', async ({ app }) => {
+  await app.open();
+  await app.tap('help');
+  await app.see({ res: 'helpPane' });
+  await app.see({ text: 'Share from X' });
+  await app.scrollDown();
+  await app.see({ text: 'Good to know' });
+  await app.shell('input keyevent BACK');
+  await app.see({ res: 'link' });
+  expect(await app.topActivity()).toContain('MainActivity');
+});
+
 test('an unfolded screen shows links and settings side by side', async ({ app }) => {
   await app.shell('wm size 2160x1856');
   await app.shell('wm density 380');
   try {
     await app.open();
     await app.see({ res: 'link' });
+    await app.see({ res: 'settingsPane' });
+
+    await app.tap('help');
+    await app.see({ res: 'helpPane' });
+    await app.see({ res: 'link' });
+    await app.tap('about');
+    await app.see({ res: 'aboutPane' });
+    await app.shell('input keyevent BACK');
     await app.see({ res: 'settingsPane' });
   } finally {
     await app.shell('wm size reset');
@@ -198,9 +218,7 @@ test('the newest version finds no update', async ({ app }) => {
   await app.see({ res: 'updateStatus', text: 'You have the newest version' });
 
   await app.tap('back');
-  await app.tap('settings');
-  await app.see({ res: 'settingsPane' });
-  await app.scrollDown();
+  await app.tap('about');
   await app.see({ res: 'updateStatus', text: 'Check for updates' });
 
   await app.tap('checkUpdate');
@@ -270,7 +288,6 @@ test('a failed update download can be tried again', async ({ app }) => {
 
 test('the libraries and their licenses are listed', async ({ app }) => {
   await app.openAbout();
-  await app.tap('libraries');
   await app.scrollDown();
   await app.device.tap({ text: 'OkHttp' });
   await app.see({ res: 'license' });

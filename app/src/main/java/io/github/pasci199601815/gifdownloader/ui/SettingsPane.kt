@@ -47,10 +47,9 @@ import io.github.pasci199601815.gifdownloader.settings.FrameRate
 import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.settings.ThemeMode
-import io.github.pasci199601815.gifdownloader.update.UpdateState
 
 @Composable
-fun SettingsPane(viewModel: MainViewModel, settings: Settings, update: UpdateState) {
+fun SettingsPane(viewModel: MainViewModel, settings: Settings) {
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settingsPane"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -60,7 +59,6 @@ fun SettingsPane(viewModel: MainViewModel, settings: Settings, update: UpdateSta
         Section(R.string.theme) {
             Choices(ThemeMode.entries, settings.theme, ThemeMode::label, viewModel::setTheme)
         }
-        Section(R.string.about) { AboutSection(update, viewModel::checkForUpdate) }
     }
 }
 
@@ -97,8 +95,8 @@ private fun AskSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Section(@StringRes title: Int, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun Section(@StringRes title: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(title),
             Modifier.semantics { heading() },

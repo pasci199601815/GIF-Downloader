@@ -1,12 +1,18 @@
 package io.github.pasci199601815.gifdownloader.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -18,29 +24,46 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.update.UpdateState
 import io.github.pasci199601815.gifdownloader.work.Conversion
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
-/** One screen at a time on phones; GIFs and settings side by side on an unfolded screen. */
+/** One screen at a time on phones; an unfolded screen shows the GIFs with the settings or another page beside them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppScreen(
@@ -50,64 +73,63 @@ fun AppScreen(
     onConvert: (String) -> Boolean,
 ) {
     val update by viewModel.update.collectAsStateWithLifecycle()
-    // Kept here so that the list is still scrolled to the same place after a visit to the settings.
+    // Kept here so that the list is still scrolled to the same place after a visit to another page.
     val homeList = rememberLazyListState()
+    val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert) }
+    val content = @Composable { page: Page ->
+        when (page) {
+            Page.HELP -> HelpPane()
+            Page.ABOUT -> AboutPane(update, viewModel::checkForUpdate)
+            Page.SETTINGS -> SettingsPane(viewModel, settings)
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         val wide = maxWidth >= 600.dp
-        val showSettingsOnly = viewModel.settingsOpen && !wide
-        BackHandler(enabled = showSettingsOnly, onBack = viewModel::closeSettings)
+        val fullPage = viewModel.page.takeUnless { wide }
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopAppBar(
                     title = {
-                        AnimatedContent(showSettingsOnly, transitionSpec = textChange(), label = "title") {
-                            Text(stringResource(if (it) R.string.settings else R.string.app_name))
+                        AnimatedContent(fullPage, transitionSpec = textChange(), label = "title") {
+                            Text(
+                                stringResource(it?.title ?: R.string.app_name),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     },
                     navigationIcon = {
-                        AnimatedVisibility(showSettingsOnly, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                            IconButton(onClick = viewModel::closeSettings, Modifier.testTag("back")) {
+                        AnimatedVisibility(fullPage != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                            IconButton(onClick = viewModel::closePage, Modifier.testTag("back")) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                             }
                         }
                     },
                     actions = {
-                        AnimatedVisibility(
-                            !wide && !viewModel.settingsOpen,
-                            enter = fadeIn() + scaleIn(),
-                            exit = fadeOut() + scaleOut(),
-                        ) {
-                            IconButton(onClick = viewModel::openSettings, Modifier.testTag("settings")) {
-                                Icon(Icons.Filled.Settings, stringResource(R.string.settings))
+                        AnimatedVisibility(fullPage == null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                            Row {
+                                Page.entries.forEach { page ->
+                                    PageButton(
+                                        page,
+                                        selected = if (wide) page == (viewModel.page ?: Page.SETTINGS) else null,
+                                        onClick = { viewModel.openPage(page) },
+                                    )
+                                }
                             }
                         }
                     },
                 )
             },
         ) { padding ->
-            val forward = screenChange(forward = true)
-            val back = screenChange(forward = false)
-            AnimatedContent(
-                showSettingsOnly,
-                Modifier.padding(padding),
-                transitionSpec = { if (targetState) forward else back },
-                label = "screen",
-            ) { settingsOnly ->
-                Row {
-                    if (!settingsOnly) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            HomePane(viewModel, conversions, homeList, onConvert)
-                        }
-                    }
-                    if (wide) VerticalDivider()
-                    if (wide || settingsOnly) {
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
-                            SettingsPane(viewModel, settings, update)
-                        }
-                    }
+            Box(Modifier.padding(padding)) {
+                if (wide) {
+                    BackHandler(viewModel.page.let { it != null && it != Page.SETTINGS }, viewModel::closePage)
+                    SideBySide(viewModel.page ?: Page.SETTINGS, home, content)
+                } else {
+                    OneAtATime(viewModel.page, viewModel::closePage, home, content)
                 }
             }
         }
@@ -120,3 +142,90 @@ fun AppScreen(
         }
     }
 }
+
+@Composable
+private fun SideBySide(page: Page, home: @Composable () -> Unit, content: @Composable (Page) -> Unit) {
+    Row {
+        Box(Modifier.weight(1f).fillMaxHeight()) { home() }
+        VerticalDivider()
+        AnimatedContent(
+            page,
+            Modifier.weight(1f).fillMaxHeight(),
+            transitionSpec = contentChange(),
+            label = "pane",
+        ) {
+            Box(Modifier.fillMaxSize()) { content(it) }
+        }
+    }
+}
+
+/** Follows the finger during the back gesture, so the main screen shows before the user lets go. */
+@Composable
+private fun OneAtATime(
+    page: Page?,
+    onClose: () -> Unit,
+    home: @Composable () -> Unit,
+    content: @Composable (Page) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val state = remember { SeekableTransitionState(page) }
+    LaunchedEffect(page) { state.animateTo(page) }
+    PredictiveBackHandler(enabled = page != null) { gesture ->
+        try {
+            gesture.collect { state.seekTo(it.progress, targetState = null) }
+            onClose()
+        } catch (e: CancellationException) {
+            scope.launch { state.animateTo(page) }
+            throw e
+        }
+    }
+
+    rememberTransition(state, label = "screen").AnimatedContent(
+        transitionSpec = { screenChange(forward = targetState != null) },
+    ) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            if (it == null) home() else content(it)
+        }
+    }
+}
+
+/** [selected] is null where the button opens a new screen instead of switching the one beside it. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PageButton(page: Page, selected: Boolean?, onClick: () -> Unit) {
+    val title = stringResource(page.title)
+    val colors = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        if (selected == true) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
+        label = "selected",
+    )
+    TooltipBox(
+        TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(title) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick,
+            IconButtonDefaults.shapes(),
+            Modifier.testTag(page.name.lowercase()).semantics { if (selected != null) this.selected = selected },
+            colors = IconButtonDefaults.iconButtonColors(containerColor = container),
+        ) {
+            Icon(
+                when (page) {
+                    Page.HELP -> painterResource(R.drawable.ic_help)
+                    Page.ABOUT -> painterResource(R.drawable.ic_about)
+                    Page.SETTINGS -> rememberVectorPainter(Icons.Outlined.Settings)
+                },
+                title,
+            )
+        }
+    }
+}
+
+@get:StringRes
+private val Page.title
+    get() = when (this) {
+        Page.HELP -> R.string.help
+        Page.ABOUT -> R.string.about
+        Page.SETTINGS -> R.string.settings
+    }
