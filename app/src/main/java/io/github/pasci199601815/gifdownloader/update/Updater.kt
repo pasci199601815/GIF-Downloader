@@ -142,6 +142,9 @@ class Updater(
         } catch (_: IOException) {
             stopIfCancelled()
             report(UpdateNotice.NO_STORAGE)
+        } catch (e: CancellationException) {
+            change { it.copy(step = null) }
+            throw e
         }
     }
 

@@ -10,8 +10,10 @@ import java.io.File
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -101,6 +103,29 @@ class UpdaterTest {
         updater.install(update)
         updater.run()
         assertEquals(UpdateState.Available(update, notice = UpdateNotice.DOWNLOAD_FAILED), updater.state.value)
+    }
+
+    @Test
+    fun `reports storage that is too full to start`() {
+        folder.deleteRecursively()
+        folder.writeText("not a folder, so writing into it fails")
+        updater.install(update)
+        assertEquals(UpdateState.Available(update, notice = UpdateNotice.NO_STORAGE), updater.state.value)
+        folder.delete()
+    }
+
+    @Test
+    fun `an install cancelled while Android gets the APK can be started again`() = runBlocking {
+        answer.countDown()
+        updater.install(update)
+        val job = launch(Dispatchers.Default, start = CoroutineStart.LAZY) { updater.run() }
+        val canceller = launch(Dispatchers.Unconfined) {
+            updater.state.first { it == UpdateState.Available(update, UpdateStep.Installing) }
+            job.cancel()
+        }
+        job.join()
+        canceller.join()
+        assertEquals(UpdateState.Available(update), updater.state.value)
     }
 
     @Test
