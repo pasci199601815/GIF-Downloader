@@ -69,6 +69,9 @@ class MainActivity : ComponentActivity() {
     private fun handleShare(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (intent.action) {
+            // Asked on the first start, so that the first share can stay in X. True after a refusal: do not ask on every start.
+            Intent.ACTION_MAIN ->
+                if (!shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) askForNotifications()
             ASK_NOTIFICATIONS -> askForNotifications()
             SHOW_LINK -> viewModel.showLink(intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty())
         }

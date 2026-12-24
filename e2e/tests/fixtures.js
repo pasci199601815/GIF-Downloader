@@ -26,12 +26,15 @@ const UPDATE_PATHS = {
 /** What the stand-in for GitHub offers: `update` and `apk` switch the manifest and the download on. */
 export const github = { update: false, apk: false };
 
-/** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 has only a photo, all others are missing. */
+/** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 only a photo and post 40 three GIFs; all others are missing. */
 function lookupServer() {
-  const post = (type, url) => ({ tweet: { author: { screen_name: 'jack' }, media: { all: [{ type, url }] } } });
+  const post = (type, url, count = 1) => ({
+    tweet: { author: { screen_name: 'jack' }, media: { all: Array(count).fill({ type, url }) } },
+  });
   const posts = {
     '/fx/status/20': post('gif', `http://127.0.0.1:${PORT}/clip.mp4`),
     '/fx/status/30': post('photo', `http://127.0.0.1:${PORT}/photo.jpg`),
+    '/fx/status/40': post('gif', `http://127.0.0.1:${PORT}/clip.mp4`, 3),
   };
   return createServer((request, response) => {
     if (request.url === '/clip.mp4') {
@@ -79,6 +82,11 @@ class App {
 
   async open() {
     await this.shell(`am start -W -n ${APP}/${ACTIVITY}`);
+  }
+
+  /** Starts the app the way the home screen does. */
+  async launch() {
+    await this.shell(`am start -W -n ${APP}/${ACTIVITY} -a android.intent.action.MAIN -c android.intent.category.LAUNCHER`);
   }
 
   /** Goes to the home screen and waits until Android has stopped the app. */
@@ -133,9 +141,15 @@ class App {
     for (let i = 0; i < 2; i++) await this.shell('input swipe 540 1800 540 400 150');
   }
 
+  /** The edges of an element on the screen. */
+  async area(tag) {
+    const { x, y, width, height } = (await this.info(tag)).bounds;
+    return { left: x, top: y, right: x + width, bottom: y + height };
+  }
+
   async savedGifs(folder = 'Pictures/GIFs') {
-    const list = await this.shell(`ls '/sdcard/${folder}/' 2>/dev/null`);
-    return list.split('\n').filter((name) => name.startsWith('jack_20'));
+    const list = await this.shell(`ls -1 '/sdcard/${folder}/' 2>/dev/null`);
+    return list.split('\n').filter((name) => name.startsWith('jack_'));
   }
 }
 
@@ -164,7 +178,7 @@ export const test = base.extend({
     Object.assign(github, { update: false, apk: false });
     await app.shell(`pm clear ${APP}`);
     await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
-    await app.shell("rm -f '/sdcard/Pictures/GIFs/'jack_20* /sdcard/Documents/jack_20*");
+    await app.shell("rm -f '/sdcard/Pictures/GIFs/'jack_* /sdcard/Documents/jack_*");
     await use(app);
     if (testInfo.status !== testInfo.expectedStatus) {
       await testInfo.attach('screen', { body: await phone.screenshot(), contentType: 'image/png' });

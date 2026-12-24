@@ -2,6 +2,12 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.0.1
+
+- Posts with several GIFs: Recent now shows all of them side by side instead of on top of each other, and a tap on a preview opens that GIF
+- Fixed: tall and square GIFs were cut off in Recent
+- The app asks for the notification permission when you first open it, so the first shared post can already be saved without leaving X
+
 ## 2.0.0
 
 - New name: Twitter GIF Converter is now GIF Downloader, with a new icon. It still supports X (Twitter) only for now
