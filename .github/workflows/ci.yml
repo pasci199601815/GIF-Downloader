@@ -98,6 +98,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/$apk"
           # The app reads this file from the newest release to find updates.
           jq -n --arg version "$version" --arg commit "$(git rev-parse HEAD)" --arg apk "$apk" \
+            --arg sha256 "$(sha256sum "dist/$apk" | cut -d' ' -f1)" \
             --rawfile changelog dist/changelog.md '$ARGS.named' > dist/update.json
           "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs dist/*.apk
 

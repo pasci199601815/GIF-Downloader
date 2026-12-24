@@ -38,7 +38,7 @@ class UpdateApiTest {
         val apk = server.url("/repo/releases/download/v1.1.0/app.apk").toString()
         val page = server.url("/repo/releases/tag/v1.1.0").toString()
         val released = Instant.parse("2026-12-24T00:50:00Z")
-        assertEquals(Update(Version(1, 1, 0), "0123456", released, "- New", apk, page), update)
+        assertEquals(Update(Version(1, 1, 0), "0123456", released, "- New", apk, page, "c0ffee"), update)
         assertEquals("/repo/releases/latest/download/update.json", server.takeRequest().url.encodedPath)
     }
 
@@ -79,10 +79,10 @@ class UpdateApiTest {
     @Test
     fun `downloads the apk with progress`() = runTest {
         server.enqueue(MockResponse(body = "apk"))
-        val target = File(folder.root, "updates/update.apk")
+        val target = File(folder.root, "update.apk")
         var progress = 0f
 
-        val update = Update(Version(1, 1, 0), "", null, "", server.url("/app.apk").toString(), "")
+        val update = Update(Version(1, 1, 0), "", null, "", server.url("/app.apk").toString(), "", "")
         api.download(update, target) { progress = it }
 
         assertEquals("apk", target.readText())
@@ -90,5 +90,5 @@ class UpdateApiTest {
     }
 
     private fun release(version: String, released: String = """"released":"2026-12-24T00:50:00Z",""") =
-        """{"version":"$version","commit":"0123456789abcdef",$released"changelog":"- New\n","apk":"app.apk"}"""
+        """{"version":"$version","commit":"0123456789abcdef",$released"changelog":"- New\n","apk":"app.apk","sha256":"c0ffee"}"""
 }

@@ -38,12 +38,21 @@ class Notifications(private val context: Context) {
                     .setName(context.getString(R.string.channel_progress)).build(),
                 NotificationChannelCompat.Builder(RESULTS, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                     .setName(context.getString(R.string.channel_results)).build(),
+                NotificationChannelCompat.Builder(UPDATES, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.channel_updates)).build(),
             ),
         )
     }
 
-    fun progress(workId: UUID, stage: Stage, percent: Int?): Notification =
-        builder(PROGRESS, context.getString(stage.label))
+    fun progress(workId: UUID, stage: Stage, percent: Int?) =
+        progress(workId, PROGRESS, context.getString(stage.label), percent)
+
+    fun updateProgress(workId: UUID, percent: Int) =
+        progress(workId, UPDATES, context.getString(R.string.update_downloading_title), percent)
+
+    private fun progress(workId: UUID, channel: String, title: String, percent: Int?): Notification =
+        builder(channel, title)
+            .setSilent(true)
             .setOngoing(true)
             .setProgress(100, percent ?: 0, percent == null)
             .addAction(
@@ -54,19 +63,21 @@ class Notifications(private val context: Context) {
             .build()
 
     fun showSaved(workId: UUID, count: Int) =
-        showResult(workId, context.resources.getQuantityString(R.plurals.status_saved, count, count))
+        show(workId.toString(), RESULTS, context.resources.getQuantityString(R.plurals.status_saved, count, count))
 
-    fun showFailed(workId: UUID, error: ConversionError) = showResult(workId, context.getString(error.message))
+    fun showFailed(workId: UUID, error: ConversionError) = show(workId.toString(), RESULTS, context.getString(error.message))
+
+    fun showUpdate(text: String) = show("update", UPDATES, text)
 
     fun canShowResults() = manager.areNotificationsEnabled() &&
         manager.getNotificationChannelCompat(RESULTS)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
 
-    private fun showResult(workId: UUID, text: String) {
+    private fun show(tag: String, channel: String, text: String) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         if (!allowed || (context.applicationContext as App).isMainScreenVisible) return
-        manager.notify(workId.toString(), 0, builder(RESULTS, text).setAutoCancel(true).build())
+        manager.notify(tag, 0, builder(channel, text).setAutoCancel(true).build())
     }
 
     private fun builder(channel: String, title: String) = NotificationCompat.Builder(context, channel)
@@ -85,5 +96,6 @@ class Notifications(private val context: Context) {
     private companion object {
         const val PROGRESS = "progress"
         const val RESULTS = "results"
+        const val UPDATES = "updates"
     }
 }

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { APP, expect, github, test } from './fixtures.js';
+import { APP, apkRequests, expect, github, test } from './fixtures.js';
 
 const VERSION = /^appVersion=(.*)$/m.exec(readFileSync('../gradle.properties', 'utf8'))[1];
 
@@ -273,23 +273,63 @@ test('a link does not crash the app when there is no browser', async ({ app }) =
   }
 });
 
-test('installing an update hands the APK to the Android installer', async ({ app }) => {
+test('an update waits for the permission to install and then continues by itself', async ({ app }) => {
   Object.assign(github, { update: true, apk: true });
+  const before = await app.installTime();
   await app.openAbout();
   await app.tap('checkUpdate');
   await app.tap('install');
-  await expect
-    .poll(() => app.topActivity(), { timeout: 60_000 })
-    .toContain('packageinstaller');
-  await app.shell('input keyevent HOME');
+  await expect.poll(() => app.topActivity()).toContain('com.android.settings');
+  expect(apkRequests()).toBe(0);
+
+  await app.allowInstalls('allow');
+  await app.shell('input keyevent BACK');
+  await expect.poll(() => app.installTime(), { timeout: 60_000 }).not.toBe(before);
+  expect(apkRequests()).toBe(1);
+});
+
+test('a cancelled install can be repeated without another download', async ({ app }) => {
+  Object.assign(github, { update: true, apk: true });
+  await app.allowInstalls('allow');
+  const before = await app.installTime();
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await expect.poll(() => app.installTime(), { timeout: 60_000 }).not.toBe(before);
+
+  // The mock update has the installed version, so the app still offers it.
+  await app.askBeforeInstalls(true);
+  await app.open();
+  await app.see({ res: 'updateNotice', text: 'The update is ready to install' });
+  for (let i = 0; i < 2; i++) {
+    await app.tap('install');
+    await expect.poll(() => app.topActivity(), { timeout: 30_000 }).toContain('packageinstaller');
+    await app.device.tap({ text: 'Cancel' });
+    await app.see({ res: 'updateNotice', text: 'Not installed. The update is still saved' });
+  }
+  expect(apkRequests()).toBe(1);
+});
+
+test('an update keeps downloading and installs after leaving the app', async ({ app }) => {
+  Object.assign(github, { update: true, apk: true, slow: true });
+  await app.allowInstalls('allow');
+  const before = await app.installTime();
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await app.leave();
+  expect(await app.installTime()).toBe(before);
+  await expect.poll(() => app.installTime(), { timeout: 60_000 }).not.toBe(before);
+  expect(apkRequests()).toBe(1);
 });
 
 test('a failed update download can be tried again', async ({ app }) => {
   github.update = true;
+  await app.allowInstalls('allow');
   await app.openAbout();
   await app.tap('checkUpdate');
   await app.tap('install');
-  await app.see({ res: 'updateError' });
+  await app.see({ res: 'updateNotice', text: 'The update could not be downloaded' });
   await app.see({ res: 'install' });
 });
 

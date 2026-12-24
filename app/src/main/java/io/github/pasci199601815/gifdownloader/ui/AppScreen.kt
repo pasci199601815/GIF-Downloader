@@ -72,6 +72,7 @@ fun AppScreen(
     settings: Settings,
     conversions: List<Conversion>,
     onConvert: (String) -> Boolean,
+    onInstallUpdate: () -> Unit,
 ) {
     val update by viewModel.update.collectAsStateWithLifecycle()
     // Kept here so that the list is still scrolled to the same place after a visit to another page.
@@ -135,11 +136,7 @@ fun AppScreen(
             }
         }
         (update as? UpdateState.Available)?.let { available ->
-            UpdateSheet(
-                available,
-                onInstall = { viewModel.installUpdate(available.update) },
-                onDismiss = viewModel::dismissUpdate,
-            )
+            UpdateSheet(available, onInstallUpdate, onDismiss = viewModel::dismissUpdate)
         }
     }
 }

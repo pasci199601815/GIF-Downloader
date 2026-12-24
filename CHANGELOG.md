@@ -2,6 +2,13 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.2.0
+
+- The downloaded update stays saved: after a cancelled or blocked install, or after closing the app, you can install it without another download
+- On Android 12 and newer, updates usually install without another question from Android
+- The update keeps downloading when you leave the app, and notifications tell you when it is ready or installed
+- After you allow installs from this app, the update continues by itself
+
 ## 2.1.0
 
 - New ? button next to the settings: explains step by step how to save a GIF from X

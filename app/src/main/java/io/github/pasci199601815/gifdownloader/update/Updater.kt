@@ -1,18 +1,27 @@
 package io.github.pasci199601815.gifdownloader.update
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
+import android.content.pm.PackageInstaller
+import androidx.annotation.StringRes
+import androidx.core.content.IntentCompat
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkManager
 import io.github.pasci199601815.gifdownloader.BuildConfig
+import io.github.pasci199601815.gifdownloader.R
 import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.CancellationException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface UpdateState {
     data object Idle : UpdateState
@@ -20,12 +29,44 @@ sealed interface UpdateState {
     data object UpToDate : UpdateState
     data object CheckFailed : UpdateState
 
-    /** [progress] is null unless the APK is being downloaded. */
-    data class Available(val update: Update, val progress: Float? = null, val failed: Boolean = false) : UpdateState
+    /** [step] is null while the user has to choose. */
+    data class Available(
+        val update: Update,
+        val step: UpdateStep? = null,
+        val notice: UpdateNotice? = null,
+    ) : UpdateState
 }
 
-class Updater(private val context: Context, private val api: UpdateApi) {
+sealed interface UpdateStep {
+    data class Downloading(val percent: Int) : UpdateStep
+    data object Installing : UpdateStep
+}
+
+enum class UpdateNotice(@StringRes val text: Int) {
+    SAVED(R.string.update_saved),
+    DOWNLOAD_FAILED(R.string.update_failed),
+    NOT_INSTALLED(R.string.update_not_installed),
+    NO_STORAGE(R.string.update_no_storage),
+}
+
+/** [notify] tells the user something, unless the app is on the screen; [isVisible] says whether it is. */
+class Updater(
+    private val context: Context,
+    private val api: UpdateApi,
+    private val isVisible: () -> Boolean,
+    private val notify: (String) -> Unit,
+) {
     private val current = checkNotNull(Version.parse(BuildConfig.VERSION_NAME))
+    private val store = UpdateStore(File(context.cacheDir, "updates"))
+    private val installer = ApkInstaller(context)
+    private val running = Mutex()
+
+    @Volatile
+    private var session: Int? = null
+
+    /** Android's question whether to install, when it came while the app was not on the screen. */
+    private var question: Intent? = null
+
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state = mutableState.asStateFlow()
 
@@ -33,7 +74,9 @@ class Updater(private val context: Context, private val api: UpdateApi) {
         if (state.value is UpdateState.Checking) return
         mutableState.value = UpdateState.Checking
         mutableState.value = try {
-            api.findUpdate(current)?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
+            val update = api.findUpdate(current)
+            store.clear(keep = update)
+            update?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
         } catch (_: IOException) {
             UpdateState.CheckFailed
         } catch (e: CancellationException) {
@@ -42,44 +85,131 @@ class Updater(private val context: Context, private val api: UpdateApi) {
         }
     }
 
-    /** Android's own installer asks for confirmation and rejects an APK signed with another key. */
-    suspend fun install(update: Update) {
-        val apk = File(context.cacheDir, "updates/update.apk")
-        mutableState.value = UpdateState.Available(update, progress = 0f)
-        mutableState.value = try {
-            api.download(update, apk) { progress ->
-                // A dismissed sheet must not come back while the download is still stopping.
-                mutableState.update { if (it is UpdateState.Available) it.copy(progress = progress) else it }
+    /** Offers an update again that was downloaded but not installed before the app was closed. */
+    suspend fun restore() {
+        val update = store.wanted ?: return
+        if (update.version > current && store.isSaved(update)) {
+            mutableState.compareAndSet(UpdateState.Idle, UpdateState.Available(update, notice = UpdateNotice.SAVED))
+        }
+    }
+
+    /** Downloads [update] if needed and installs it, even when the user leaves the app. */
+    fun install(update: Update) {
+        question = null
+        try {
+            store.wanted = update
+        } catch (_: IOException) {
+            mutableState.value = UpdateState.Available(update, notice = UpdateNotice.NO_STORAGE)
+            return
+        }
+        mutableState.value = UpdateState.Available(update, firstStep(update))
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            WORK,
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<UpdateWorker>()
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                .build(),
+        )
+    }
+
+    /** The work behind [install]. Android may also start it again after it stopped the app. */
+    suspend fun run() = running.withLock {
+        val update = store.wanted?.takeIf { it.version > current } ?: return
+        mutableState.value = UpdateState.Available(update, firstStep(update))
+        try {
+            if (!store.isSaved(update)) {
+                change { it.copy(step = UpdateStep.Downloading(0)) }
+                store.save(update) { file ->
+                    api.download(update, file) { progress ->
+                        change { it.copy(step = UpdateStep.Downloading((progress * 100).toInt())) }
+                    }
+                }
             }
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(
-                        FileProvider.getUriForFile(context, "${context.packageName}.files", apk),
-                        "application/vnd.android.package-archive",
-                    )
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            UpdateState.Available(update)
         } catch (_: IOException) {
             // Cancelling a stalled download ends in an IOException too.
-            if (!currentCoroutineContext().isActive) return stopDownload()
-            UpdateState.Available(update, failed = true)
-        } catch (_: ActivityNotFoundException) {
-            UpdateState.Available(update, failed = true)
+            stopIfCancelled()
+            report(UpdateNotice.DOWNLOAD_FAILED)
+            return
         } catch (e: CancellationException) {
-            stopDownload()
+            change { it.copy(step = null) }
+            throw e
+        }
+        change { it.copy(step = UpdateStep.Installing) }
+        try {
+            val id = installer.prepare(store.apk(update))
+            session = id
+            installer.commit(id)
+        } catch (_: IOException) {
+            stopIfCancelled()
+            report(UpdateNotice.NO_STORAGE)
+        } catch (e: CancellationException) {
+            change { it.copy(step = null) }
             throw e
         }
     }
 
-    private fun stopDownload() = mutableState.update { if (it is UpdateState.Available) it.copy(progress = null) else it }
+    fun onInstallResult(intent: Intent) {
+        val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        // An earlier attempt that the current one replaced.
+        if (session.let { it != null && it != id }) return
+        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_SUCCESS -> Unit
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                question = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+                report(UpdateNotice.SAVED)
+                if (isVisible()) askToInstall()
+            }
+            PackageInstaller.STATUS_FAILURE_STORAGE -> report(UpdateNotice.NO_STORAGE)
+            else -> report(UpdateNotice.NOT_INSTALLED)
+        }
+    }
+
+    /** Shows Android's question when it is still open. */
+    fun askToInstall() {
+        question?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        question = null
+    }
+
+    /** Called in the new version after an update. */
+    fun finish() {
+        val installed = store.wanted?.version ?: return
+        if (installed > current) return
+        store.clear()
+        notify(context.getString(R.string.update_done, current))
+    }
 
     /** Drops the result of an earlier check, which may no longer be true. */
     fun forgetResult() = mutableState.update {
         if (it is UpdateState.UpToDate || it is UpdateState.CheckFailed) UpdateState.Idle else it
     }
 
+    /** Keeps the APK, in case the user changes their mind. */
     fun dismiss() {
+        WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        store.wanted = null
+        question = null
         mutableState.value = UpdateState.Idle
+    }
+
+    private fun firstStep(update: Update) =
+        if (store.apk(update).exists()) UpdateStep.Installing else UpdateStep.Downloading(0)
+
+    private suspend fun stopIfCancelled() {
+        if (!currentCoroutineContext().isActive) change { it.copy(step = null) }
+        currentCoroutineContext().ensureActive()
+    }
+
+    private fun report(notice: UpdateNotice) {
+        val update = store.wanted ?: return
+        mutableState.value = UpdateState.Available(update, notice = notice)
+        notify(context.getString(notice.text))
+    }
+
+    /** A dismissed sheet must not come back while the download is still stopping. */
+    private fun change(block: (UpdateState.Available) -> UpdateState.Available) =
+        mutableState.update { if (it is UpdateState.Available) block(it) else it }
+
+    private companion object {
+        const val WORK = "update"
     }
 }

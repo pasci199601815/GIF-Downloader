@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pasci199601815.gifdownloader.ui.AppScreen
 import io.github.pasci199601815.gifdownloader.ui.AppTheme
@@ -23,6 +25,9 @@ import io.github.pasci199601815.gifdownloader.ui.isDark
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<MainViewModel>()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val installPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (packageManager.canRequestPackageInstalls()) viewModel.installUpdate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,7 +43,7 @@ class MainActivity : ComponentActivity() {
             }
             val conversions by viewModel.conversions.collectAsStateWithLifecycle()
             AppTheme(dark) {
-                AppScreen(viewModel, settings, conversions, onConvert = ::convert)
+                AppScreen(viewModel, settings, conversions, onConvert = ::convert, onInstallUpdate = ::installUpdate)
             }
         }
     }
@@ -52,6 +57,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         (application as App).isMainScreenVisible = true
+        viewModel.continueInstall()
     }
 
     override fun onStop() {
@@ -81,6 +87,12 @@ class MainActivity : ComponentActivity() {
         val added = viewModel.convert(text)
         if (added) askForNotifications()
         return added
+    }
+
+    /** Asking before the download lets it end in the install, even when the user has left the app by then. */
+    private fun installUpdate() {
+        if (packageManager.canRequestPackageInstalls()) return viewModel.installUpdate()
+        installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri()))
     }
 
     private fun askForNotifications() {

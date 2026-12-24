@@ -14,11 +14,9 @@ import io.github.pasci199601815.gifdownloader.settings.FrameRate
 import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.settings.ThemeMode
-import io.github.pasci199601815.gifdownloader.update.Update
 import io.github.pasci199601815.gifdownloader.update.UpdateState
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import java.util.UUID
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -44,7 +42,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var page by mutableStateOf<Page?>(null)
         private set
 
-    private var download: Job? = null
+    init {
+        save { app.updater.restore() }
+    }
 
     fun editLink(text: String) {
         link = text
@@ -86,14 +86,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun forgetUpdateCheck() = app.updater.forgetResult()
 
-    fun installUpdate(update: Update) {
-        download = viewModelScope.launch { app.updater.install(update) }
+    fun installUpdate() {
+        (update.value as? UpdateState.Available)?.let { app.updater.install(it.update) }
     }
 
-    fun dismissUpdate() {
-        download?.cancel()
-        app.updater.dismiss()
-    }
+    fun continueInstall() = app.updater.askToInstall()
+
+    fun dismissUpdate() = app.updater.dismiss()
 
     fun setQuality(value: Quality) = save { app.settings.setQuality(value) }
 

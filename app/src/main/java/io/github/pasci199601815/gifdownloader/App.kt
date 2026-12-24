@@ -9,6 +9,7 @@ import io.github.pasci199601815.gifdownloader.settings.SettingsRepository
 import io.github.pasci199601815.gifdownloader.update.UpdateApi
 import io.github.pasci199601815.gifdownloader.update.Updater
 import io.github.pasci199601815.gifdownloader.work.ConversionQueue
+import io.github.pasci199601815.gifdownloader.work.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,7 +26,14 @@ class App : Application() {
     @Volatile
     var isMainScreenVisible = false
     private val http by lazy { OkHttpClient() }
-    val updater by lazy { Updater(this, UpdateApi(http, BuildConfig.REPO_URL, USER_AGENT)) }
+    val updater by lazy {
+        Updater(
+            context = this,
+            api = UpdateApi(http, BuildConfig.REPO_URL, USER_AGENT),
+            isVisible = { isMainScreenVisible },
+            notify = Notifications(this)::showUpdate,
+        )
+    }
     val pipeline by lazy {
         GifPipeline(
             api = PostApi(
