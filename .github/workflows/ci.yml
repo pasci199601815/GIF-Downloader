@@ -204,6 +204,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.build.outputs.tag }}
-        run: >
-          gh release create "$TAG" dist/*.apk dist/update.json
-          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file dist/changelog.md
+        run: |
+          jq --arg released "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + $ARGS.named' dist/update.json > update.json
+          gh release create "$TAG" dist/*.apk update.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --notes-file dist/changelog.md

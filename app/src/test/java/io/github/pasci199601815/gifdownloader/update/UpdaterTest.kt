@@ -29,7 +29,9 @@ class UpdaterTest {
         val api = UpdateApi(OkHttpClient(), server.url("/repo").toString(), "test")
         Updater(ApplicationProvider.getApplicationContext<Context>(), api)
     }
-    private val update by lazy { Update(Version(99, 0, 0), "abcdef1", "- New", server.url("/app.apk").toString()) }
+    private val update by lazy {
+        Update(Version(99, 0, 0), "abcdef1", null, "- New", server.url("/app.apk").toString(), "")
+    }
 
     @Before
     fun start() {

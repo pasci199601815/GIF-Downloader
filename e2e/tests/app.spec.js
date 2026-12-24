@@ -210,18 +210,42 @@ test('the newest version finds no update', async ({ app }) => {
   await app.see({ res: 'updateStatus', text: 'Check for updates' });
 });
 
-test('an update shows its versions, commit and changelog', async ({ app }) => {
+test('an update shows its versions, commit, release time and changelog', async ({ app }) => {
   github.update = true;
   await app.openAbout();
   await app.tap('checkUpdate');
   await app.see({ res: 'oldVersion', text: VERSION });
   await app.see({ res: 'newVersion', text: '99.1.0' });
   await app.see({ res: 'commit', text: 'abcdef1' });
+  await app.see({ res: 'released', text: /Released Dec 24, 2026.*:51.*/ });
   await app.see({ text: 'Smaller files' });
 
   await app.tap('later');
   await app.tap('checkUpdate');
   await app.see({ res: 'install' });
+});
+
+test('the commit of an update opens its release page', async ({ app }) => {
+  github.update = true;
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.shell("echo '_ --disable-fre' > /data/local/tmp/chrome-command-line && am force-stop com.android.chrome");
+  await app.tap('commit');
+  await expect.poll(() => github.requests, { timeout: 30_000 }).toContain('/repo/releases/tag/v99.1.0');
+});
+
+test('a link does not crash the app when there is no browser', async ({ app }) => {
+  github.update = true;
+  await app.shell('pm disable-user --user 0 com.android.chrome');
+  try {
+    await app.openAbout();
+    await app.tap('checkUpdate');
+    await app.tap('commit');
+    await app.see({ res: 'install' });
+    expect(await app.topActivity()).toContain('MainActivity');
+  } finally {
+    await app.shell('pm enable com.android.chrome');
+  }
 });
 
 test('installing an update hands the APK to the Android installer', async ({ app }) => {

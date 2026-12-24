@@ -1,5 +1,6 @@
 package io.github.pasci199601815.gifdownloader.ui
 
+import android.text.format.DateUtils
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -41,16 +42,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.pasci199601815.gifdownloader.BuildConfig
 import io.github.pasci199601815.gifdownloader.R
+import io.github.pasci199601815.gifdownloader.update.Update
 import io.github.pasci199601815.gifdownloader.update.UpdateState
+import java.time.Instant
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +79,12 @@ fun UpdateSheet(state: UpdateState.Available, onInstall: () -> Unit, onDismiss: 
                     style = MaterialTheme.typography.headlineSmall,
                 )
             }
-            Entrance(2) { Versions(state.update.version.toString(), state.update.commit) }
+            Entrance(2) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Versions(state.update)
+                    state.update.released?.let { ReleaseTime(it) }
+                }
+            }
             if (state.update.changelog.isNotEmpty()) {
                 Entrance(3, Modifier.weight(1f, fill = false)) { Changelog(state.update.changelog) }
             }
@@ -103,7 +114,9 @@ private fun Entrance(position: Int, modifier: Modifier = Modifier, content: @Com
 }
 
 @Composable
-private fun Versions(version: String, commit: String) {
+private fun Versions(update: Update) {
+    val context = LocalContext.current
+    val openRelease = stringResource(R.string.update_open_release)
     val nudge by rememberInfiniteTransition(label = "versions").animateFloat(
         initialValue = -3f,
         targetValue = 3f,
@@ -124,20 +137,41 @@ private fun Versions(version: String, commit: String) {
             tint = MaterialTheme.colorScheme.primary,
         )
         Text(
-            version,
+            update.version.toString(),
             Modifier.testTag("newVersion"),
             color = MaterialTheme.colorScheme.primary,
             style = MaterialTheme.typography.titleLarge,
         )
-        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small) {
+        Surface(
+            onClick = { context.openLink(update.pageUrl) },
+            modifier = Modifier.semantics { onClick(openRelease, null) },
+            shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+        ) {
             Text(
-                commit,
+                update.commit,
                 Modifier.padding(horizontal = 8.dp, vertical = 4.dp).testTag("commit"),
                 fontFamily = FontFamily.Monospace,
+                textDecoration = TextDecoration.Underline,
                 style = MaterialTheme.typography.labelLarge,
             )
         }
     }
+}
+
+@Composable
+private fun ReleaseTime(time: Instant) {
+    val text = DateUtils.formatDateTime(
+        LocalContext.current,
+        time.toEpochMilli(),
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+    )
+    Text(
+        stringResource(R.string.update_released, text),
+        Modifier.testTag("released"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable

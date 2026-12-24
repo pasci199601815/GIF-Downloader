@@ -53,7 +53,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,7 +67,7 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun AboutSection(update: UpdateState, onCheck: () -> Unit) {
-    val links = LocalUriHandler.current
+    val context = LocalContext.current
     var shown by remember { mutableStateOf<Library?>(null) }
     val appName = stringResource(R.string.app_name)
 
@@ -82,7 +81,7 @@ fun AboutSection(update: UpdateState, onCheck: () -> Unit) {
     UpdateCheck(update, onCheck)
     Hint(stringResource(R.string.privacy))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton({ links.openUri(BuildConfig.REPO_URL) }, Modifier.testTag("sourceCode")) {
+        TextButton({ context.openLink(BuildConfig.REPO_URL) }, Modifier.testTag("sourceCode")) {
             Text(stringResource(R.string.source_code))
         }
         TextButton(
@@ -183,10 +182,11 @@ private fun LibraryList(onShow: (Library) -> Unit) {
 @Composable
 private fun LicenseSheet(library: Library, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val links = LocalUriHandler.current
-    val paragraphs by produceState(emptyList<String>(), library) {
+    val text by produceState<List<String>?>(null, library) {
         value = withContext(Dispatchers.IO) { library.license.files.flatMap { context.readLicense(it) } }
     }
+    // Opening the sheet before it has its full height would send it to the top first and then back to the middle.
+    val paragraphs = text ?: return
     ModalBottomSheet(onDismiss, Modifier.semantics { testTagsAsResourceId = true }) {
         LazyColumn(
             Modifier.testTag("license"),
@@ -196,7 +196,7 @@ private fun LicenseSheet(library: Library, onDismiss: () -> Unit) {
             item {
                 Text(library.name, style = MaterialTheme.typography.titleLarge)
                 Hint("${library.owner} · ${stringResource(library.license.label)}")
-                TextButton({ links.openUri(library.url) }, contentPadding = PaddingValues(0.dp)) {
+                TextButton({ context.openLink(library.url) }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.project_page))
                 }
             }

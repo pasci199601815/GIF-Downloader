@@ -2,6 +2,8 @@ package io.github.pasci199601815.gifdownloader.update
 
 import java.io.File
 import java.io.IOException
+import java.time.Instant
+import java.time.format.DateTimeParseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -11,7 +13,15 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-data class Update(val version: Version, val commit: String, val changelog: String, val apkUrl: String)
+data class Update(
+    val version: Version,
+    val commit: String,
+    /** Null when the release does not tell. */
+    val released: Instant?,
+    val changelog: String,
+    val apkUrl: String,
+    val pageUrl: String,
+)
 
 /**
  * Reads the `update.json` that CI attaches to the release of every version tag. GitHub's API would need no such file,
@@ -37,8 +47,10 @@ class UpdateApi(private val http: OkHttpClient, private val repoUrl: String, pri
             Update(
                 version = version,
                 commit = latest.commit.take(7),
+                released = latest.released?.let(::parseTime),
                 changelog = latest.changelog.trim(),
                 apkUrl = "$repoUrl/releases/download/v$version/${latest.apk}",
+                pageUrl = "$repoUrl/releases/tag/v$version",
             )
         }
     }
@@ -66,8 +78,20 @@ class UpdateApi(private val http: OkHttpClient, private val repoUrl: String, pri
         }
     }
 
+    private fun parseTime(text: String) = try {
+        Instant.parse(text)
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
     private fun request(url: String) = Request.Builder().url(url).header("User-Agent", userAgent).build()
 
     @Serializable
-    private data class Manifest(val version: String, val commit: String, val changelog: String, val apk: String)
+    private data class Manifest(
+        val version: String,
+        val commit: String,
+        val released: String? = null,
+        val changelog: String,
+        val apk: String,
+    )
 }
