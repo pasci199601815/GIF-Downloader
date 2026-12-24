@@ -6,6 +6,7 @@ The app shows the section of the newest version when it offers an update.
 
 - The update sheet shows when the new version was released
 - A tap on the commit in the update sheet opens the release on GitHub
+- Fixed: the license of a library opened in full height and then jumped to half height
 
 ## 2.0.1
 

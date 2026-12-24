@@ -184,9 +184,11 @@ private fun LibraryList(onShow: (Library) -> Unit) {
 private fun LicenseSheet(library: Library, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val links = LocalUriHandler.current
-    val paragraphs by produceState(emptyList<String>(), library) {
+    val text by produceState<List<String>?>(null, library) {
         value = withContext(Dispatchers.IO) { library.license.files.flatMap { context.readLicense(it) } }
     }
+    // Opening the sheet before it has its full height would send it to the top first and then back to the middle.
+    val paragraphs = text ?: return
     ModalBottomSheet(onDismiss, Modifier.semantics { testTagsAsResourceId = true }) {
         LazyColumn(
             Modifier.testTag("license"),
