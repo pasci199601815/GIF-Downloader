@@ -51,7 +51,7 @@ class ConversionQueue(context: Context) {
     /** Keeps [settings] with the conversion. Returns false when [text] holds no link to a post. */
     fun add(text: String, settings: Settings): Boolean {
         val postId = PostLink.findPostId(text)
-        val link = postId?.let { "https://x.com/i/status/$it" } ?: PostLink.findShortLink(text) ?: return false
+        val link = postId?.let(PostLink::toPost) ?: PostLink.findShortLink(text) ?: return false
         val request = OneTimeWorkRequestBuilder<ConvertWorker>()
             .setInputData(ConvertWorker.input(link, settings))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -84,7 +84,8 @@ class ConversionQueue(context: Context) {
 
     private fun toConversion(work: WorkInfo) = Conversion(
         id = work.id,
-        link = work.tagValue(LINK_TAG).orEmpty(),
+        // The worker knows which post a short link leads to.
+        link = work.outputData.getString(ConvertWorker.LINK) ?: work.tagValue(LINK_TAG).orEmpty(),
         addedAt = work.addedAt,
         state = when (work.state) {
             WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> Conversion.State.Waiting

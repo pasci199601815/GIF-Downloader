@@ -12,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
 
 enum class Stage { LOOKUP, DOWNLOAD, CONVERT }
 
-data class SavedPost(val author: String, val postedAt: Instant?, val gifs: List<Uri>)
+data class SavedPost(val id: String, val author: String, val postedAt: Instant?, val gifs: List<Uri>)
 
 /** Link in, saved GIFs out. */
 class GifPipeline(
@@ -46,6 +46,6 @@ class GifPipeline(
                 gif.delete()
             }
         }
-        return SavedPost(post.author, post.postedAt, gifs)
+        return SavedPost(post.id, post.author, post.postedAt, gifs)
     }
 }

@@ -14,5 +14,7 @@ object PostLink {
     fun findShortLink(text: String): String? =
         short.find(text)?.let { "https://t.co/${it.groupValues[1]}" }
 
+    fun toPost(id: String) = "https://x.com/i/status/$id"
+
     fun isSupported(text: String): Boolean = findPostId(text) != null || findShortLink(text) != null
 }

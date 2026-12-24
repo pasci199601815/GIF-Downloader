@@ -78,6 +78,7 @@ class ConvertWorkerTest {
 
         assertTrue(result.toString(), result is ListenableWorker.Result.Success)
         assertEquals(2, result.outputData.getStringArray(ConvertWorker.GIFS)?.size)
+        assertEquals("https://x.com/i/status/20", result.outputData.getString(ConvertWorker.LINK))
         assertEquals("jack", result.outputData.getString(ConvertWorker.AUTHOR))
         assertEquals(1798103374_000, result.outputData.getLong(ConvertWorker.POSTED_AT, 0))
         assertEquals(listOf("video/1.mp4", "video/2.mp4"), encoded.map { it.first })

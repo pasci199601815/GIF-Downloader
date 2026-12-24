@@ -12,6 +12,7 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.ConversionException
 import io.github.pasci199601815.gifdownloader.GifPipeline
 import io.github.pasci199601815.gifdownloader.Stage
+import io.github.pasci199601815.gifdownloader.post.PostLink
 import io.github.pasci199601815.gifdownloader.settings.FrameRate
 import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
@@ -43,6 +44,7 @@ class ConvertWorker(
         Result.success(
             workDataOf(
                 GIFS to post.gifs.map { it.toString() }.toTypedArray(),
+                LINK to PostLink.toPost(post.id),
                 AUTHOR to post.author,
                 POSTED_AT to post.postedAt?.toEpochMilli(),
             ),
