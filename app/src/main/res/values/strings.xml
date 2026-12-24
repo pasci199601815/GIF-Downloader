@@ -16,7 +16,7 @@
     <string name="open">Open</string>
     <string name="cancel">Cancel</string>
     <string name="gif_preview">Preview of the saved GIF</string>
-    <string name="no_app">No app can open this GIF</string>
+    <string name="no_app">No app can open this</string>
     <string name="gif_gone">This GIF was moved or deleted</string>
 
     <string name="status_waiting">Waiting</string>

@@ -58,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.save.GifStore
 import io.github.pasci199601815.gifdownloader.work.Conversion
@@ -319,6 +320,8 @@ private fun Context.shareGifs(uris: List<Uri>) {
     }
     startOrExplain(Intent.createChooser(intent, null))
 }
+
+internal fun Context.openLink(url: String) = startOrExplain(Intent(Intent.ACTION_VIEW, url.toUri()))
 
 private fun Context.startOrExplain(intent: Intent) {
     val problem = try {

@@ -43,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -116,7 +115,7 @@ private fun Entrance(position: Int, modifier: Modifier = Modifier, content: @Com
 
 @Composable
 private fun Versions(update: Update) {
-    val links = LocalUriHandler.current
+    val context = LocalContext.current
     val openRelease = stringResource(R.string.update_open_release)
     val nudge by rememberInfiniteTransition(label = "versions").animateFloat(
         initialValue = -3f,
@@ -144,7 +143,7 @@ private fun Versions(update: Update) {
             style = MaterialTheme.typography.titleLarge,
         )
         Surface(
-            onClick = { links.openUri(update.pageUrl) },
+            onClick = { context.openLink(update.pageUrl) },
             modifier = Modifier.semantics { onClick(openRelease, null) },
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.secondaryContainer,

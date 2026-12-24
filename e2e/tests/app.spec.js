@@ -234,6 +234,20 @@ test('the commit of an update opens its release page', async ({ app }) => {
   await expect.poll(() => github.requests, { timeout: 30_000 }).toContain('/repo/releases/tag/v99.1.0');
 });
 
+test('a link does not crash the app when there is no browser', async ({ app }) => {
+  github.update = true;
+  await app.shell('pm disable-user --user 0 com.android.chrome');
+  try {
+    await app.openAbout();
+    await app.tap('checkUpdate');
+    await app.tap('commit');
+    await app.see({ res: 'install' });
+    expect(await app.topActivity()).toContain('MainActivity');
+  } finally {
+    await app.shell('pm enable com.android.chrome');
+  }
+});
+
 test('installing an update hands the APK to the Android installer', async ({ app }) => {
   Object.assign(github, { update: true, apk: true });
   await app.openAbout();
