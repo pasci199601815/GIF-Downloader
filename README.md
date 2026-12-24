@@ -1,11 +1,11 @@
 <img src="docs/icon.svg" width="96" alt="App icon">
 
-# Twitter GIF Converter
+# GIF Downloader
 
 X (Twitter) stores GIFs as MP4 videos. This Android app turns them back into real GIF files.
 
 1. In X, tap **Share** on a post with a GIF and choose **Save as GIF**. You can also paste a link in the app.
-2. The app downloads the video, converts it with FFmpeg and saves the GIF to `Pictures/Twitter GIFs`.
+2. The app downloads the video, converts it with FFmpeg and saves the GIF to `Pictures/GIFs`.
 
 A sheet on top of X shows the link and lets you change the quality, frame rate and folder before you save. Tick **Don't ask again** to save shared posts right away; **Settings → Ask before saving** turns the sheet back on.
 
@@ -50,4 +50,4 @@ The code is under the [MIT License](LICENSE). The app lists all libraries and th
 
 FFmpeg is included through [ffmpeg-kit](https://github.com/sk3llo/ffmpeg_kit_flutter_android/tree/min) as shared libraries under the LGPL 3.0.
 
-This project is not affiliated with X Corp. Twitter and the bird logo are trademarks of X Corp.
+This project is not affiliated with X Corp. X and Twitter are trademarks of X Corp.

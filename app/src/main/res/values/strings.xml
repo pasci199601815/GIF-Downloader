@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Twitter GIF Converter</string>
+    <string name="app_name">GIF Downloader</string>
     <string name="share_label">Save as GIF</string>
     <string name="share_started">Saving GIF…</string>
 
@@ -45,7 +45,7 @@
     <string name="frame_rate_10">10</string>
     <string name="frame_rate_hint">Frames per second. The GIF format allows up to 50.</string>
     <string name="folder">Save to</string>
-    <string name="folder_default">Pictures/Twitter GIFs</string>
+    <string name="folder_default">Pictures/GIFs</string>
     <string name="folder_change">Choose folder</string>
     <string name="folder_reset">Use default</string>
     <string name="sharing">Sharing</string>

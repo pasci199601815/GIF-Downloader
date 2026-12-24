@@ -11,13 +11,13 @@ val signingKeystore = providers.environmentVariable("SIGNING_KEYSTORE_FILE").orN
 val signingPassword = providers.environmentVariable("SIGNING_PASSWORD").orNull
 
 android {
-    namespace = "io.github.pasci199601815.twittergifconverter"
+    namespace = "io.github.pasci199601815.gifdownloader"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId = "io.github.pasci199601815.twittergifconverter"
+        applicationId = "io.github.pasci199601815.gifdownloader"
         minSdk = 29
         targetSdk = 37
         versionCode = major * 1_000_000 + minor * 1_000 + bugfix
@@ -26,7 +26,7 @@ android {
 
         buildConfigField("String", "FX_API", "\"https://api.fxtwitter.com\"")
         buildConfigField("String", "VX_API", "\"https://api.vxtwitter.com\"")
-        buildConfigField("String", "REPO_URL", "\"https://github.com/pasci199601815/Twitter-GIF-Converter\"")
+        buildConfigField("String", "REPO_URL", "\"https://github.com/pasci199601815/GIF-Downloader\"")
     }
 
     signingConfigs {

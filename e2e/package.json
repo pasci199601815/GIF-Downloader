@@ -1,5 +1,5 @@
 {
-  "name": "twitter-gif-converter-e2e",
+  "name": "gif-downloader-e2e",
   "private": true,
   "type": "module",
   "scripts": {
