@@ -94,7 +94,7 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease
           version=$(sed -n 's/^appVersion=//p' gradle.properties)
-          apk="twitter-gif-converter-$version.apk"
+          apk="gif-downloader-$version.apk"
           cp app/build/outputs/apk/release/app-release.apk "dist/$apk"
           # The app reads this file from the newest release to find updates.
           jq -n --arg version "$version" --arg commit "$(git rev-parse HEAD)" --arg apk "$apk" \

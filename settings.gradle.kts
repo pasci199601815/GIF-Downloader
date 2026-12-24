@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Twitter GIF Converter"
+rootProject.name = "GIF Downloader"
 include(":app")

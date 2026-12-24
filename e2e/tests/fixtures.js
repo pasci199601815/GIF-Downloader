@@ -3,9 +3,9 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { _android as android, test as base, expect } from '@playwright/test';
 
-export const APP = 'io.github.pasci199601815.twittergifconverter.e2e';
-const ACTIVITY = 'io.github.pasci199601815.twittergifconverter.MainActivity';
-const SHARE_ACTIVITY = 'io.github.pasci199601815.twittergifconverter.ShareActivity';
+export const APP = 'io.github.pasci199601815.gifdownloader.e2e';
+const ACTIVITY = 'io.github.pasci199601815.gifdownloader.MainActivity';
+const SHARE_ACTIVITY = 'io.github.pasci199601815.gifdownloader.ShareActivity';
 const APK = '../app/build/outputs/apk/e2e/app-e2e.apk';
 const CLIP = readFileSync('../app/src/androidTest/assets/clip.mp4');
 const PORT = 8099;
@@ -133,7 +133,7 @@ class App {
     for (let i = 0; i < 2; i++) await this.shell('input swipe 540 1800 540 400 150');
   }
 
-  async savedGifs(folder = 'Pictures/Twitter GIFs') {
+  async savedGifs(folder = 'Pictures/GIFs') {
     const list = await this.shell(`ls '/sdcard/${folder}/' 2>/dev/null`);
     return list.split('\n').filter((name) => name.startsWith('jack_20'));
   }
@@ -164,7 +164,7 @@ export const test = base.extend({
     Object.assign(github, { update: false, apk: false });
     await app.shell(`pm clear ${APP}`);
     await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
-    await app.shell("rm -f '/sdcard/Pictures/Twitter GIFs/'jack_20* /sdcard/Documents/jack_20*");
+    await app.shell("rm -f '/sdcard/Pictures/GIFs/'jack_20* /sdcard/Documents/jack_20*");
     await use(app);
     if (testInfo.status !== testInfo.expectedStatus) {
       await testInfo.attach('screen', { body: await phone.screenshot(), contentType: 'image/png' });
