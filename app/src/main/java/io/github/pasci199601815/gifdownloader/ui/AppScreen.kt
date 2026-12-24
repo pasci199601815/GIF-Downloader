@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -213,7 +214,7 @@ private fun PageButton(page: Page, selected: Boolean?, onClick: () -> Unit) {
             Icon(
                 when (page) {
                     Page.HELP -> painterResource(R.drawable.ic_help)
-                    Page.ABOUT -> painterResource(R.drawable.ic_about)
+                    Page.ABOUT -> rememberVectorPainter(Icons.Outlined.Info)
                     Page.SETTINGS -> rememberVectorPainter(Icons.Outlined.Settings)
                 },
                 title,
