@@ -172,6 +172,11 @@ class App {
     return { left: x, top: y, right: x + width, bottom: y + height };
   }
 
+  /** Chrome's welcome screen would cover the first link that is opened. */
+  skipBrowserWelcome() {
+    return this.shell("echo '_ --disable-fre' > /data/local/tmp/chrome-command-line && am force-stop com.android.chrome");
+  }
+
   async savedGifs(folder = 'Pictures/GIFs') {
     const list = await this.shell(`ls -1 '/sdcard/${folder}/' 2>/dev/null`);
     return list.split('\n').filter((name) => name.startsWith('jack_'));
