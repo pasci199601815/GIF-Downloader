@@ -130,13 +130,10 @@ class App {
     return this.shell('dumpsys activity activities | grep topResumedActivity');
   }
 
-  /** Opens the settings and scrolls down to the "About" section at the end. */
   async openAbout() {
     await this.open();
-    await this.tap('settings');
-    await this.see({ res: 'settingsPane' });
-    await this.scrollDown();
-    await this.see({ res: 'libraries' });
+    await this.tap('about');
+    await this.see({ res: 'aboutPane' });
   }
 
   async scrollDown() {

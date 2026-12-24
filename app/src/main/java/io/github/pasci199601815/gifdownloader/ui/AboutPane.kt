@@ -2,15 +2,10 @@ package io.github.pasci199601815.gifdownloader.ui
 
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
@@ -37,22 +32,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,32 +54,43 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AboutSection(update: UpdateState, onCheck: () -> Unit) {
+fun AboutPane(update: UpdateState, onCheck: () -> Unit) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf<Library?>(null) }
     val appName = stringResource(R.string.app_name)
 
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppBadge(56.dp)
-        Column {
-            Text(appName, style = MaterialTheme.typography.titleMedium)
-            Hint(stringResource(R.string.version, BuildConfig.VERSION_NAME))
-        }
-    }
-    UpdateCheck(update, onCheck)
-    Hint(stringResource(R.string.privacy))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton({ context.openLink(BuildConfig.REPO_URL) }, Modifier.testTag("sourceCode")) {
-            Text(stringResource(R.string.source_code))
-        }
-        TextButton(
-            { shown = Library(appName, "Pascal Madlmayr", License.MIT, BuildConfig.REPO_URL) },
-            Modifier.testTag("appLicense"),
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("aboutPane"),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 8.dp).appear(0),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(stringResource(R.string.license_mit))
+            AppBadge(96.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(appName, style = MaterialTheme.typography.headlineSmall)
+                Hint(stringResource(R.string.version, BuildConfig.VERSION_NAME))
+            }
+            UpdateCheck(update, onCheck)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+                TextButton({ context.openLink(BuildConfig.REPO_URL) }, Modifier.testTag("sourceCode")) {
+                    Text(stringResource(R.string.source_code))
+                }
+                TextButton(
+                    { shown = Library(appName, "Pascal Madlmayr", License.MIT, BuildConfig.REPO_URL) },
+                    Modifier.testTag("appLicense"),
+                ) {
+                    Text(stringResource(R.string.license_mit))
+                }
+            }
         }
+        Section(R.string.privacy_title, Modifier.appear(1)) {
+            Text(stringResource(R.string.privacy), style = MaterialTheme.typography.bodyMedium)
+        }
+        Section(R.string.libraries, Modifier.appear(2)) { LibraryList(onShow = { shown = it }) }
     }
-    LibraryList(onShow = { shown = it })
     shown?.let { LicenseSheet(it, onDismiss = { shown = null }) }
 }
 
@@ -131,48 +130,26 @@ private fun UpdateCheck(state: UpdateState, onCheck: () -> Unit) {
 
 @Composable
 private fun LibraryList(onShow: (Library) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "arrow")
-    val list = remember { BringIntoViewRequester() }
-    var height by remember { mutableIntStateOf(0) }
-    val peek = with(LocalDensity.current) { 240.dp.toPx() }
-    // Follows the list while it grows, so that opening it at the bottom of the screen shows something.
-    LaunchedEffect(open, height) {
-        if (open) list.bringIntoView(Rect(0f, 0f, 1f, minOf(height.toFloat(), peek)))
-    }
     Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button) { open = !open }
-                .padding(vertical = 12.dp)
-                .testTag("libraries"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.libraries), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, Modifier.rotate(turn))
-        }
-        AnimatedVisibility(
-            open,
-            Modifier.bringIntoViewRequester(list).onSizeChanged { height = it.height },
-            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
-            exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(),
-        ) {
-            Column {
-                libraries.forEach { library ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button) { onShow(library) }
-                            .padding(vertical = 8.dp)
-                            .testTag("library"),
-                    ) {
-                        Text(library.name, style = MaterialTheme.typography.bodyMedium)
-                        Hint("${library.owner} · ${stringResource(library.license.label)}")
-                    }
+        libraries.forEach { library ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { onShow(library) }
+                    .padding(vertical = 8.dp)
+                    .testTag("library"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(library.name, style = MaterialTheme.typography.bodyLarge)
+                    Hint("${library.owner} · ${stringResource(library.license.label)}")
                 }
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

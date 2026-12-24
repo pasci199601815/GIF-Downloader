@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** An unfolded screen always shows the settings, so coming back to the app counts as opening them. */
+    /** An old answer to "Check for updates" may be wrong by the time the user comes back. */
     override fun onRestart() {
         super.onRestart()
         viewModel.forgetUpdateCheck()

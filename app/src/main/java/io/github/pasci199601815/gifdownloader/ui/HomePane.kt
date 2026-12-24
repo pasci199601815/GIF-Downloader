@@ -105,7 +105,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val convert = {
-        if (onConvert(viewModel.link)) focus.clearFocus() else viewModel.showLink(viewModel.link)
+        if (onConvert(viewModel.link)) focus.clearFocus() else viewModel.checkLink()
     }
 
     Column(
