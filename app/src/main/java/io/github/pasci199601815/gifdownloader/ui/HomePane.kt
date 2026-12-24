@@ -30,11 +30,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -118,16 +121,34 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             modifier = Modifier.fillMaxWidth().testTag("link"),
             label = { Text(stringResource(R.string.link_label)) },
             trailingIcon = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            val clip = clipboard.getClipEntry()?.clipData
-                            clip?.getItemAt(0)?.text?.let { viewModel.editLink(it.toString()) }
+                AnimatedContent(
+                    viewModel.link.isEmpty(),
+                    Modifier.padding(end = 4.dp),
+                    transitionSpec = contentChange(),
+                    contentAlignment = Alignment.CenterEnd,
+                    label = "linkAction",
+                ) { isEmpty ->
+                    if (isEmpty) {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    val clip = clipboard.getClipEntry()?.clipData
+                                    clip?.getItemAt(0)?.text?.let { viewModel.editLink(it.toString()) }
+                                }
+                            },
+                            Modifier.testTag("paste"),
+                        ) {
+                            Text(stringResource(R.string.paste))
                         }
-                    },
-                    Modifier.padding(end = 4.dp).testTag("paste"),
-                ) {
-                    Text(stringResource(R.string.paste))
+                    } else {
+                        IconButton(
+                            onClick = { viewModel.editLink("") },
+                            IconButtonDefaults.shapes(),
+                            Modifier.testTag("clearLink"),
+                        ) {
+                            Icon(Icons.Filled.Close, stringResource(R.string.clear_link))
+                        }
+                    }
                 }
             },
             supportingText = if (viewModel.isBadLink) {
@@ -139,6 +160,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { convert() }),
             singleLine = true,
+            shape = MaterialTheme.shapes.large,
         )
         Button(
             convert,

@@ -6,6 +6,7 @@
 
     <string name="link_label">Link to the post</string>
     <string name="paste">Paste</string>
+    <string name="clear_link">Clear the link</string>
     <string name="convert">Save as GIF</string>
     <string name="empty_title">No GIFs yet</string>
     <string name="empty_text">In X, tap Share on a post with a GIF and choose “Save as GIF”. You can also paste a link above.</string>

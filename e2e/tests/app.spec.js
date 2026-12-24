@@ -131,6 +131,27 @@ test('a post with several GIFs shows each of them, and a tap opens the right one
     .toContain(`/images/media/${id} typ=image/gif`);
 });
 
+test('an empty link field offers Paste, and a filled one a button to clear it', async ({ app }) => {
+  const link = 'https://x.com/jack/status/20';
+  await app.open();
+  await app.fill('link', link);
+  await app.see({ res: 'clearLink' });
+  await app.tap('link');
+  await app.see({ res: 'link', focused: true });
+  // Android sometimes drops keys that are sent while the keyboard opens.
+  await expect(async () => {
+    await app.shell('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A && input keyevent KEYCODE_CUT');
+    await app.see({ res: 'paste' }, 3_000);
+  }).toPass({ timeout: 30_000 });
+
+  await app.tap('paste');
+  await app.see({ res: 'link', text: link });
+  await app.tap('clearLink');
+  await app.see({ res: 'paste' });
+  expect((await app.info('link')).text).not.toContain(link);
+  expect((await app.info('convert')).enabled).toBe(false);
+});
+
 test('a link that is not a post is rejected', async ({ app }) => {
   await app.open();
   await app.fill('link', 'https://example.com/');

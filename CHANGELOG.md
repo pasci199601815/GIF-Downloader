@@ -2,6 +2,11 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.2.1
+
+- The link field has rounder corners, in line with the rest of the app
+- Once a link is in the field, an X replaces Paste and clears it with one tap
+
 ## 2.2.0
 
 - The downloaded update stays saved: after a cancelled or blocked install, or after closing the app, you can install it without another download
