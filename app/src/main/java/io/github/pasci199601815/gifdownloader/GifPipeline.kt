@@ -6,10 +6,13 @@ import io.github.pasci199601815.gifdownloader.post.PostApi
 import io.github.pasci199601815.gifdownloader.save.GifStore
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 enum class Stage { LOOKUP, DOWNLOAD, CONVERT }
+
+data class SavedPost(val author: String, val postedAt: Instant?, val gifs: List<Uri>)
 
 /** Link in, saved GIFs out. */
 class GifPipeline(
@@ -20,12 +23,12 @@ class GifPipeline(
 ) {
     private val encoding = Mutex()
 
-    suspend fun run(link: String, settings: Settings, onProgress: (Stage, Int?) -> Unit): List<Uri> {
+    suspend fun run(link: String, settings: Settings, onProgress: (Stage, Int?) -> Unit): SavedPost {
         onProgress(Stage.LOOKUP, null)
         store.checkFolder(settings.folder)
         val post = api.getPost(api.resolvePostId(link))
 
-        return post.gifUrls.mapIndexed { index, url ->
+        val gifs = post.gifUrls.mapIndexed { index, url ->
             val suffix = if (post.gifUrls.size > 1) "_${index + 1}" else ""
             val name = "${post.author}_${post.id}$suffix"
             val video = File.createTempFile(name, ".mp4", cacheDir)
@@ -43,5 +46,6 @@ class GifPipeline(
                 gif.delete()
             }
         }
+        return SavedPost(post.author, post.postedAt, gifs)
     }
 }

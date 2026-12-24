@@ -19,6 +19,17 @@
     <string name="gif_preview">Preview of the saved GIF</string>
     <string name="no_app">No app can open this</string>
     <string name="gif_gone">This GIF was moved or deleted</string>
+    <plurals name="gifs_gone">
+        <item quantity="one">This GIF was moved or deleted</item>
+        <item quantity="other">These GIFs were moved or deleted</item>
+    </plurals>
+    <plurals name="open_hint">
+        <item quantity="one">Tap the GIF to open it</item>
+        <item quantity="other">Tap a GIF to open it</item>
+    </plurals>
+    <string name="open_post">Open the post on X</string>
+    <string name="source_author">\@%s</string>
+    <string name="source_author_date">\@%1$s · %2$s</string>
 
     <string name="status_waiting">Waiting</string>
     <string name="status_lookup">Looking up the post</string>

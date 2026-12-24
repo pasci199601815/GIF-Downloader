@@ -13,6 +13,8 @@ The conversion runs in the background and a notification tells you when the GIF 
 
 Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com work. Any other site works too if its links contain `/status/<id>`.
 
+**Recent:** a tap on a saved GIF opens it, and a tap on the author and date below it opens the post on X.
+
 **Settings:** GIF quality, maximum frame rate, destination folder, asking before a shared post is saved, and a light, dark or system theme.
 
 **Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert.

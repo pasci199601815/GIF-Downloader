@@ -131,6 +131,23 @@ test('a post with several GIFs shows each of them, and a tap opens the right one
     .toContain(`/images/media/${id} typ=image/gif`);
 });
 
+test('a saved GIF names the author and date, leads to the post, and says when it was deleted', async ({ app }) => {
+  await app.open();
+  await app.fill('link', 'https://x.com/jack/status/20');
+  await app.tap('convert');
+  await app.see({ res: 'previewHint', text: 'Tap the GIF to open it' }, 60_000);
+  await app.see({ text: '@jack · Dec 24, 2026' });
+  await app.tap('source');
+  await expect
+    .poll(() => app.shell('dumpsys activity activities | grep act=android.intent.action.VIEW'))
+    .toContain('dat=https://x.com/');
+
+  await app.shell('rm /sdcard/Pictures/GIFs/jack_20.gif');
+  await app.shell(`am force-stop ${APP}`);
+  await app.open();
+  await app.see({ res: 'previewHint', text: 'This GIF was moved or deleted' });
+});
+
 test('an empty link field offers Paste, and a filled one a button to clear it', async ({ app }) => {
   const link = 'https://x.com/jack/status/20';
   await app.open();

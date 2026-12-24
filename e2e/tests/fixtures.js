@@ -36,7 +36,7 @@ export const apkRequests = () => github.requests.filter((path) => path === UPDAT
 /** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 only a photo and post 40 three GIFs; all others are missing. */
 function lookupServer() {
   const post = (type, url, count = 1) => ({
-    tweet: { author: { screen_name: 'jack' }, media: { all: Array(count).fill({ type, url }) } },
+    tweet: { author: { screen_name: 'jack' }, created_timestamp: 1798103374, media: { all: Array(count).fill({ type, url }) } },
   });
   const posts = {
     '/fx/status/20': post('gif', `http://127.0.0.1:${PORT}/clip.mp4`),

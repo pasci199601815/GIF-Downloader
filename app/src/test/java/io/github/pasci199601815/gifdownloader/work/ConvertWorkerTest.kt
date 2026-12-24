@@ -59,7 +59,7 @@ class ConvertWorkerTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse = when (val path = request.url.encodedPath) {
                 "/fx/status/20" ->
-                    MockResponse(body = """{"tweet":{"author":{"screen_name":"jack"},"media":{"all":$media}}}""")
+                    MockResponse(body = """{"tweet":{"author":{"screen_name":"jack"},"created_timestamp":1798103374,"media":{"all":$media}}}""")
                 "/1.mp4", "/2.mp4" -> MockResponse(body = "video$path")
                 else -> MockResponse(code = 500)
             }
@@ -78,6 +78,8 @@ class ConvertWorkerTest {
 
         assertTrue(result.toString(), result is ListenableWorker.Result.Success)
         assertEquals(2, result.outputData.getStringArray(ConvertWorker.GIFS)?.size)
+        assertEquals("jack", result.outputData.getString(ConvertWorker.AUTHOR))
+        assertEquals(1798103374_000, result.outputData.getLong(ConvertWorker.POSTED_AT, 0))
         assertEquals(listOf("video/1.mp4", "video/2.mp4"), encoded.map { it.first })
         assertEquals(Settings(), encoded.first().second)
         assertEquals("Temporary files are left", emptyList<String>(), cache.list().orEmpty().toList())

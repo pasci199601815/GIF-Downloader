@@ -3,6 +3,7 @@ package io.github.pasci199601815.gifdownloader.post
 import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.ConversionException
 import java.io.File
+import java.time.Instant
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -43,22 +44,24 @@ class PostApiTest {
     @Test
     fun `reads all gifs of a post and skips other media`() = runTest {
         fx(
-            """{"code":200,"tweet":{"author":{"screen_name":"jack"},"media":{"all":[
+            """{"code":200,"tweet":{"author":{"screen_name":"jack"},"created_timestamp":1798103374,"media":{"all":[
                {"type":"photo","url":"https://a/p.jpg"},
                {"type":"gif","url":"https://a/1.mp4","width":1},
                {"type":"video","url":"https://a/v.mp4"},
                {"type":"gif","url":"https://a/2.mp4"}]}}}""",
         )
-        assertEquals(Post("20", "jack", listOf("https://a/1.mp4", "https://a/2.mp4")), api.getPost("20"))
+        val gifs = listOf("https://a/1.mp4", "https://a/2.mp4")
+        assertEquals(Post("20", "jack", Instant.ofEpochSecond(1798103374), gifs), api.getPost("20"))
         assertEquals("test-agent", server.takeRequest().headers["User-Agent"])
     }
 
     @Test
     fun `falls back to vxtwitter`() = runTest {
-        vx("""{"user_screen_name":"jack","media_extended":[{"type":"gif","url":"https://a/1.mp4"}]}""")
+        vx("""{"user_screen_name":"jack","date_epoch":1798103374,"media_extended":[{"type":"gif","url":"https://a/1.mp4"}]}""")
         listOf(MockResponse(code = 503), MockResponse(body = "<html>"), MockResponse(code = 404)).forEach {
             responses["/fx/status/20"] = it
-            assertEquals(listOf("https://a/1.mp4"), api.getPost("20").gifUrls)
+            val expected = Post("20", "jack", Instant.ofEpochSecond(1798103374), listOf("https://a/1.mp4"))
+            assertEquals(expected, api.getPost("20"))
         }
     }
 
