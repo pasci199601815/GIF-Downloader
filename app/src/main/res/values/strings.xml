@@ -74,6 +74,8 @@
     <string name="update_check_failed">Could not check. Try again</string>
     <string name="update_title">Update available</string>
     <string name="update_to">to</string>
+    <string name="update_released">Released %1$s</string>
+    <string name="update_open_release">Open the release on GitHub</string>
     <string name="update_downloading">Downloading: %1$d%%</string>
     <string name="update_failed">The update could not be downloaded</string>
     <string name="changelog">What\'s new</string>

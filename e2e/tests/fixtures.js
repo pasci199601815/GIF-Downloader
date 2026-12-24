@@ -15,6 +15,7 @@ const adb = (...args) => execFileSync('adb', args);
 const UPDATE = {
   version: '99.1.0',
   commit: 'abcdef1234567890abcdef1234567890abcdef12',
+  released: '2026-12-24T12:51:00Z',
   changelog: '- Faster conversion\n- Smaller files',
   apk: 'app.apk',
 };
@@ -23,8 +24,8 @@ const UPDATE_PATHS = {
   apk: '/repo/releases/download/v99.1.0/app.apk',
 };
 
-/** What the stand-in for GitHub offers: `update` and `apk` switch the manifest and the download on. */
-export const github = { update: false, apk: false };
+/** The stand-in for GitHub: `update` and `apk` switch the manifest and the download on, `requests` lists the paths asked for. */
+export const github = { update: false, apk: false, requests: [] };
 
 /** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 only a photo and post 40 three GIFs; all others are missing. */
 function lookupServer() {
@@ -37,6 +38,7 @@ function lookupServer() {
     '/fx/status/40': post('gif', `http://127.0.0.1:${PORT}/clip.mp4`, 3),
   };
   return createServer((request, response) => {
+    github.requests.push(request.url);
     if (request.url === '/clip.mp4') {
       response.setHeader('Content-Length', CLIP.length);
       response.end(CLIP);
@@ -175,7 +177,7 @@ export const test = base.extend({
 
   app: async ({ phone }, use, testInfo) => {
     const app = new App(phone);
-    Object.assign(github, { update: false, apk: false });
+    Object.assign(github, { update: false, apk: false, requests: [] });
     await app.shell(`pm clear ${APP}`);
     await app.shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
     await app.shell("rm -f '/sdcard/Pictures/GIFs/'jack_* /sdcard/Documents/jack_*");

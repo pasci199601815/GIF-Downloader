@@ -2,6 +2,11 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.0.2
+
+- The update sheet shows when the new version was released
+- A tap on the commit in the update sheet opens the release on GitHub
+
 ## 2.0.1
 
 - Posts with several GIFs: Recent now shows all of them side by side instead of on top of each other, and a tap on a preview opens that GIF
