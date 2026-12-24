@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<MainViewModel>()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val installPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (packageManager.canRequestPackageInstalls()) viewModel.installUpdate()
+        if (packageManager.canRequestPackageInstalls()) viewModel.installRememberedUpdate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,9 +89,13 @@ class MainActivity : ComponentActivity() {
         return added
     }
 
-    /** Asking before the download lets it end in the install, even when the user has left the app by then. */
+    /**
+     * Asking before the download lets it end in the install, even when the user has left the app by then.
+     * Android 11 closes the app once the user allows installs, so it has to remember the update.
+     */
     private fun installUpdate() {
         if (packageManager.canRequestPackageInstalls()) return viewModel.installUpdate()
+        if (!viewModel.rememberUpdate()) return
         installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:$packageName".toUri()))
     }
 

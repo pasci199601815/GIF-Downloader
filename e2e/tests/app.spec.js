@@ -312,20 +312,24 @@ test('a link does not crash the app when there is no browser', async ({ app }) =
   }
 });
 
-test('an update waits for the permission to install and then continues by itself', async ({ app }) => {
-  Object.assign(github, { update: true, apk: true });
-  const before = await app.installTime();
-  await app.openAbout();
-  await app.tap('checkUpdate');
-  await app.tap('install');
-  await expect.poll(() => app.topActivity()).toContain('com.android.settings');
-  expect(apkRequests()).toBe(0);
+/** Android 11 closes the app when the user allows installs; newer versions keep it open. */
+for (const closed of [false, true]) {
+  test(`an update waits for the permission to install and then continues by itself${closed ? ', even if Android closed the app' : ''}`, async ({ app }) => {
+    Object.assign(github, { update: true, apk: true });
+    const before = await app.installTime();
+    await app.openAbout();
+    await app.tap('checkUpdate');
+    await app.tap('install');
+    await expect.poll(() => app.topActivity()).toContain('com.android.settings');
+    expect(apkRequests()).toBe(0);
 
-  await app.allowInstalls('allow');
-  await app.shell('input keyevent BACK');
-  await expect.poll(() => app.installTime(), { timeout: 60_000 }).not.toBe(before);
-  expect(apkRequests()).toBe(1);
-});
+    await app.allowInstalls('allow');
+    if (closed) await app.closeInBackground();
+    await app.shell('input keyevent BACK');
+    await expect.poll(() => app.installTime(), { timeout: 60_000 }).not.toBe(before);
+    expect(apkRequests()).toBe(1);
+  });
+}
 
 test('a cancelled install can be repeated without another download', async ({ app }) => {
   Object.assign(github, { update: true, apk: true });

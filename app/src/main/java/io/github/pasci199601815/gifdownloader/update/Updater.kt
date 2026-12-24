@@ -93,15 +93,23 @@ class Updater(
         }
     }
 
+    /** Lets [installRemembered] install [update] even after Android closed the app. Returns whether that worked. */
+    fun remember(update: Update): Boolean = try {
+        store.wanted = update
+        true
+    } catch (_: IOException) {
+        mutableState.value = UpdateState.Available(update, notice = UpdateNotice.NO_STORAGE)
+        false
+    }
+
+    fun installRemembered() {
+        store.wanted?.takeIf { it.version > current }?.let(::install)
+    }
+
     /** Downloads [update] if needed and installs it, even when the user leaves the app. */
     fun install(update: Update) {
         question = null
-        try {
-            store.wanted = update
-        } catch (_: IOException) {
-            mutableState.value = UpdateState.Available(update, notice = UpdateNotice.NO_STORAGE)
-            return
-        }
+        if (!remember(update)) return
         mutableState.value = UpdateState.Available(update, firstStep(update))
         WorkManager.getInstance(context).enqueueUniqueWork(
             WORK,

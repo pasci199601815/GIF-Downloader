@@ -2,6 +2,10 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.2.2
+
+- On Android 11, the update now continues after you allow installs from this app; before, the app closed and forgot it
+
 ## 2.2.1
 
 - The link field has rounder corners, in line with the rest of the app

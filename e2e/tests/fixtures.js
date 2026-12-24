@@ -152,6 +152,16 @@ class App {
     await this.shell(`appops set ${APP} REQUEST_INSTALL_PACKAGES ${mode}`);
   }
 
+  /** Ends the process behind another app; Android restores the screen from its saved state afterwards. */
+  async closeInBackground() {
+    await expect
+      .poll(async () => {
+        await this.shell(`am kill ${APP}`);
+        return this.shell(`pidof ${APP}`);
+      })
+      .toBe('');
+  }
+
   /** Android asks about an update that follows too soon after the last one. */
   async askBeforeInstalls(ask) {
     await this.shell(`pm set-silent-updates-policy --throttle-time ${ask ? 3600 : 0}`);
