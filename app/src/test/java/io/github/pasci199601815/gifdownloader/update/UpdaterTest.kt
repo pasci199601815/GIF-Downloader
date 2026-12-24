@@ -183,6 +183,24 @@ class UpdaterTest {
     }
 
     @Test
+    fun `installs a remembered update after the app was closed`() = runBlocking {
+        assertEquals(true, updater.remember(update))
+        val reopened = newUpdater()
+        reopened.restore()
+        assertEquals(UpdateState.Idle, reopened.state.value)
+
+        reopened.installRemembered()
+        assertEquals(UpdateState.Available(update, UpdateStep.Downloading(0)), reopened.state.value)
+    }
+
+    @Test
+    fun `does not install a remembered update that is already installed`() {
+        updater.remember(update.copy(version = Version(1, 0, 0)))
+        updater.installRemembered()
+        assertEquals(UpdateState.Idle, updater.state.value)
+    }
+
+    @Test
     fun `does not offer a damaged or postponed update again`() = runBlocking {
         download()
         updater.dismiss()

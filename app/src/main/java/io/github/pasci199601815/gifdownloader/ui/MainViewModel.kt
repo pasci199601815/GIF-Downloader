@@ -90,6 +90,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         (update.value as? UpdateState.Available)?.let { app.updater.install(it.update) }
     }
 
+    fun rememberUpdate(): Boolean =
+        (update.value as? UpdateState.Available)?.let { app.updater.remember(it.update) } ?: false
+
+    fun installRememberedUpdate() = app.updater.installRemembered()
+
     fun continueInstall() = app.updater.askToInstall()
 
     fun dismissUpdate() = app.updater.dismiss()
