@@ -36,7 +36,7 @@ export const apkRequests = () => github.requests.filter((path) => path === UPDAT
 /** Stands in for GitHub, and for fxtwitter: post 20 has a GIF, post 30 only a photo and post 40 three GIFs; all others are missing. */
 function lookupServer() {
   const post = (type, url, count = 1) => ({
-    tweet: { author: { screen_name: 'jack' }, media: { all: Array(count).fill({ type, url }) } },
+    tweet: { author: { screen_name: 'jack' }, created_timestamp: 1798103374, media: { all: Array(count).fill({ type, url }) } },
   });
   const posts = {
     '/fx/status/20': post('gif', `http://127.0.0.1:${PORT}/clip.mp4`),
@@ -170,6 +170,11 @@ class App {
   async area(tag) {
     const { x, y, width, height } = (await this.info(tag)).bounds;
     return { left: x, top: y, right: x + width, bottom: y + height };
+  }
+
+  /** Chrome's welcome screen would cover the first link that is opened. */
+  skipBrowserWelcome() {
+    return this.shell("echo '_ --disable-fre' > /data/local/tmp/chrome-command-line && am force-stop com.android.chrome");
   }
 
   async savedGifs(folder = 'Pictures/GIFs') {

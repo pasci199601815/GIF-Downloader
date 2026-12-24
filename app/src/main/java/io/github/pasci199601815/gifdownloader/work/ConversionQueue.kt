@@ -14,6 +14,7 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.Stage
 import io.github.pasci199601815.gifdownloader.post.PostLink
 import io.github.pasci199601815.gifdownloader.settings.Settings
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +30,9 @@ data class Conversion(val id: UUID, val link: String, val addedAt: Long, val sta
     sealed interface State {
         data object Waiting : State
         data class Running(val stage: Stage, val percent: Int?) : State
-        data class Saved(val gifs: List<Uri>) : State
+
+        /** [author] is null for GIFs saved before 2.2.1, which did not keep it. */
+        data class Saved(val gifs: List<Uri>, val author: String?, val postedAt: Instant?) : State
         data class Failed(val error: ConversionError) : State
         data object Cancelled : State
     }
@@ -48,7 +51,7 @@ class ConversionQueue(context: Context) {
     /** Keeps [settings] with the conversion. Returns false when [text] holds no link to a post. */
     fun add(text: String, settings: Settings): Boolean {
         val postId = PostLink.findPostId(text)
-        val link = postId?.let { "https://x.com/i/status/$it" } ?: PostLink.findShortLink(text) ?: return false
+        val link = postId?.let(PostLink::toPost) ?: PostLink.findShortLink(text) ?: return false
         val request = OneTimeWorkRequestBuilder<ConvertWorker>()
             .setInputData(ConvertWorker.input(link, settings))
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -81,7 +84,8 @@ class ConversionQueue(context: Context) {
 
     private fun toConversion(work: WorkInfo) = Conversion(
         id = work.id,
-        link = work.tagValue(LINK_TAG).orEmpty(),
+        // The worker knows which post a short link leads to.
+        link = work.outputData.getString(ConvertWorker.LINK) ?: work.tagValue(LINK_TAG).orEmpty(),
         addedAt = work.addedAt,
         state = when (work.state) {
             WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> Conversion.State.Waiting
@@ -90,7 +94,9 @@ class ConversionQueue(context: Context) {
                 percent = work.progress.getInt(ConvertWorker.PERCENT, -1).takeIf { it >= 0 },
             )
             WorkInfo.State.SUCCEEDED -> Conversion.State.Saved(
-                work.outputData.getStringArray(ConvertWorker.GIFS).orEmpty().map { it.toUri() },
+                gifs = work.outputData.getStringArray(ConvertWorker.GIFS).orEmpty().map { it.toUri() },
+                author = work.outputData.getString(ConvertWorker.AUTHOR),
+                postedAt = work.outputData.getLong(ConvertWorker.POSTED_AT, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli),
             )
             WorkInfo.State.FAILED -> Conversion.State.Failed(
                 work.outputData.getString(ConvertWorker.ERROR)?.let(ConversionError::valueOf) ?: ConversionError.CONVERT,

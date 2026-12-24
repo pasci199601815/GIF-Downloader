@@ -4,6 +4,7 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.ConversionException
 import java.io.File
 import java.io.IOException
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-data class Post(val id: String, val author: String, val gifUrls: List<String>)
+data class Post(val id: String, val author: String, val postedAt: Instant?, val gifUrls: List<String>)
 
 /** Looks posts up through fxtwitter, then vxtwitter, because X has no open API for this. */
 class PostApi(
@@ -83,12 +84,22 @@ class PostApi(
     private suspend fun fromFx(id: String): Post {
         val tweet = fetch<FxResponse>("$fxApi/status/$id").tweet
             ?: throw ConversionException(ConversionError.POST_UNAVAILABLE)
-        return Post(id, tweet.author.name, tweet.media?.all.orEmpty().filter { it.type == GIF }.map { it.url })
+        return Post(
+            id,
+            tweet.author.name,
+            tweet.postedAt?.let(Instant::ofEpochSecond),
+            tweet.media?.all.orEmpty().filter { it.type == GIF }.map { it.url },
+        )
     }
 
     private suspend fun fromVx(id: String): Post {
         val tweet = fetch<VxResponse>("$vxApi/Twitter/status/$id")
-        return Post(id, tweet.author, tweet.media.filter { it.type == GIF }.map { it.url })
+        return Post(
+            id,
+            tweet.author,
+            tweet.postedAt?.let(Instant::ofEpochSecond),
+            tweet.media.filter { it.type == GIF }.map { it.url },
+        )
     }
 
     private suspend inline fun <reified T> fetch(url: String): T = withContext(Dispatchers.IO) {
@@ -113,7 +124,11 @@ class PostApi(
     private data class FxResponse(val tweet: FxTweet? = null)
 
     @Serializable
-    private data class FxTweet(val author: FxAuthor, val media: FxMedia? = null)
+    private data class FxTweet(
+        val author: FxAuthor,
+        @SerialName("created_timestamp") val postedAt: Long? = null,
+        val media: FxMedia? = null,
+    )
 
     @Serializable
     private data class FxAuthor(@SerialName("screen_name") val name: String)
@@ -124,6 +139,7 @@ class PostApi(
     @Serializable
     private data class VxResponse(
         @SerialName("user_screen_name") val author: String,
+        @SerialName("date_epoch") val postedAt: Long? = null,
         @SerialName("media_extended") val media: List<Media> = emptyList(),
     )
 

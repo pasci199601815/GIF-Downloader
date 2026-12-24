@@ -8,6 +8,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.work.Conversion.State
 import kotlinx.coroutines.CompletableDeferred
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
 class ConversionQueueTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private var succeeds = CompletableDeferred(true)
+    private var output = workDataOf()
     private val queue by lazy { ConversionQueue(context) }
 
     @Before
@@ -31,7 +33,7 @@ class ConversionQueueTest {
         val factory = object : WorkerFactory() {
             override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
                 object : CoroutineWorker(appContext, workerParameters) {
-                    override suspend fun doWork() = if (succeeds.await()) Result.success() else Result.failure()
+                    override suspend fun doWork() = if (succeeds.await()) Result.success(output) else Result.failure()
                 }
         }
         WorkManagerTestInitHelper.initializeTestWorkManager(
@@ -75,6 +77,15 @@ class ConversionQueueTest {
         queue.add("https://x.com/jack/status/21", Settings())
 
         assertEquals(2, await { list -> list.any { it.link.endsWith("/21") } }.size)
+    }
+
+    @Test
+    fun `links a short link to its post once that is known`() = runTest {
+        output = workDataOf(ConvertWorker.LINK to "https://x.com/i/status/20")
+        queue.add("https://t.co/grudNa6zIH", Settings())
+
+        val saved = await { list -> list.any { it.state is State.Saved } }.single()
+        assertEquals("https://x.com/i/status/20", saved.link)
     }
 
     @Test

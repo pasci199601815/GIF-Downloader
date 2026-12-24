@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -14,13 +15,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,11 +34,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,15 +49,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -118,16 +129,34 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             modifier = Modifier.fillMaxWidth().testTag("link"),
             label = { Text(stringResource(R.string.link_label)) },
             trailingIcon = {
-                TextButton(
-                    onClick = {
-                        scope.launch {
-                            val clip = clipboard.getClipEntry()?.clipData
-                            clip?.getItemAt(0)?.text?.let { viewModel.editLink(it.toString()) }
+                AnimatedContent(
+                    viewModel.link.isEmpty(),
+                    Modifier.padding(end = 4.dp),
+                    transitionSpec = contentChange(),
+                    contentAlignment = Alignment.CenterEnd,
+                    label = "linkAction",
+                ) { isEmpty ->
+                    if (isEmpty) {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    val clip = clipboard.getClipEntry()?.clipData
+                                    clip?.getItemAt(0)?.text?.let { viewModel.editLink(it.toString()) }
+                                }
+                            },
+                            Modifier.testTag("paste"),
+                        ) {
+                            Text(stringResource(R.string.paste))
                         }
-                    },
-                    Modifier.padding(end = 4.dp).testTag("paste"),
-                ) {
-                    Text(stringResource(R.string.paste))
+                    } else {
+                        IconButton(
+                            onClick = { viewModel.editLink("") },
+                            IconButtonDefaults.shapes(),
+                            Modifier.testTag("clearLink"),
+                        ) {
+                            Icon(Icons.Filled.Close, stringResource(R.string.clear_link))
+                        }
+                    }
                 }
             },
             supportingText = if (viewModel.isBadLink) {
@@ -139,6 +168,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { convert() }),
             singleLine = true,
+            shape = MaterialTheme.shapes.large,
         )
         Button(
             convert,
@@ -191,24 +221,25 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
             Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (state is State.Saved) Previews(state.gifs)
-            Status(state)
-            Text(
-                conversion.link.removePrefix("https://"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (state is State.Saved) {
+                val previews = state.gifs.map { key(it) { loadPreview(it) } }
+                Previews(state.gifs, previews)
+                Status(state)
+                PreviewHint(previews)
+            } else {
+                Status(state)
+            }
             AnimatedVisibility(state is State.Running) { Progress((state as? State.Running)?.percent) }
-            AnimatedContent(
-                state,
-                Modifier.align(Alignment.End),
-                transitionSpec = contentChange(),
-                contentKey = { it.isFinished to (it is State.Saved) },
-                label = "actions",
-            ) {
-                Actions(it, onRetry, onCancel)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Source(conversion) }
+                AnimatedContent(
+                    state,
+                    transitionSpec = contentChange(),
+                    contentKey = { it.isFinished to (it is State.Saved) },
+                    label = "actions",
+                ) {
+                    Actions(it, onRetry, onCancel)
+                }
             }
         }
     }
@@ -216,17 +247,72 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
 
 /** Shows a single GIF large and several GIFs in two columns. */
 @Composable
-private fun Previews(gifs: List<Uri>) {
+private fun Previews(gifs: List<Uri>, previews: List<Preview>) {
     val context = LocalContext.current
     val columns = if (gifs.size == 1) 1 else 2
     gifs.withIndex().chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             row.forEach { (index, gif) ->
-                GifPreview(gif, "preview$index", { context.openGif(gif) }, Modifier.weight(1f))
+                GifPreview(previews[index], "preview$index", { context.openGif(gif) }, Modifier.weight(1f))
             }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
+}
+
+@Composable
+private fun PreviewHint(previews: List<Preview>) {
+    val text = when {
+        previews.any { it is Preview.Ready } -> pluralStringResource(R.plurals.open_hint, previews.size)
+        previews.any { it is Preview.Loading } -> return
+        else -> pluralStringResource(R.plurals.gifs_gone, previews.size)
+    }
+    Text(
+        text,
+        Modifier.testTag("previewHint"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+/** Leads back to the post on X. */
+@Composable
+private fun Source(conversion: Conversion) {
+    val context = LocalContext.current
+    Row(
+        Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = stringResource(R.string.open_post), role = Role.Button) {
+                context.openLink(conversion.link)
+            }
+            .heightIn(min = 48.dp)
+            .testTag("source"),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            sourceText(conversion),
+            Modifier.weight(1f, fill = false),
+            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(painterResource(R.drawable.ic_open_in_new), null, Modifier.size(16.dp), MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun sourceText(conversion: Conversion): String {
+    val saved = conversion.state as? State.Saved
+    val author = saved?.author ?: return conversion.link.removePrefix("https://")
+    val postedAt = saved.postedAt ?: return stringResource(R.string.source_author, author)
+    val date = DateUtils.formatDateTime(
+        LocalContext.current,
+        postedAt.toEpochMilli(),
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
+    )
+    return stringResource(R.string.source_author_date, author, date)
 }
 
 @Composable
@@ -263,15 +349,10 @@ private fun Actions(state: State, onRetry: () -> Unit, onCancel: () -> Unit) {
                 TextButton(onCancel, Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
             is State.Failed, is State.Cancelled ->
                 TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
-            is State.Saved -> {
-                // With several GIFs, a tap on a preview tells which one to open.
-                state.gifs.singleOrNull()?.let { gif ->
-                    TextButton({ context.openGif(gif) }, Modifier.testTag("open")) { Text(stringResource(R.string.open)) }
-                }
+            is State.Saved ->
                 TextButton({ context.shareGifs(state.gifs) }, Modifier.testTag("share")) {
                     Text(stringResource(R.string.share))
                 }
-            }
         }
     }
 }

@@ -131,6 +131,45 @@ test('a post with several GIFs shows each of them, and a tap opens the right one
     .toContain(`/images/media/${id} typ=image/gif`);
 });
 
+test('a saved GIF names the author and date, leads to the post, and says when it was deleted', async ({ app }) => {
+  await app.open();
+  await app.fill('link', 'https://x.com/jack/status/20');
+  await app.tap('convert');
+  await app.see({ res: 'previewHint', text: 'Tap the GIF to open it' }, 60_000);
+  await app.see({ text: '@jack · Dec 24, 2026' });
+  await app.skipBrowserWelcome();
+  await app.tap('source');
+  await expect
+    .poll(() => app.shell('dumpsys activity activities | grep act=android.intent.action.VIEW'), { timeout: 30_000 })
+    .toContain('dat=https://x.com/');
+
+  await app.shell('rm /sdcard/Pictures/GIFs/jack_20.gif');
+  await app.shell(`am force-stop ${APP}`);
+  await app.open();
+  await app.see({ res: 'previewHint', text: 'This GIF was moved or deleted' });
+});
+
+test('an empty link field offers Paste, and a filled one a button to clear it', async ({ app }) => {
+  const link = 'https://x.com/jack/status/20';
+  await app.open();
+  await app.fill('link', link);
+  await app.see({ res: 'clearLink' });
+  await app.tap('link');
+  await app.see({ res: 'link', focused: true });
+  // Android sometimes drops keys that are sent while the keyboard opens.
+  await expect(async () => {
+    await app.shell('input keycombination KEYCODE_CTRL_LEFT KEYCODE_A && input keyevent KEYCODE_CUT');
+    await app.see({ res: 'paste' }, 3_000);
+  }).toPass({ timeout: 30_000 });
+
+  await app.tap('paste');
+  await app.see({ res: 'link', text: link });
+  await app.tap('clearLink');
+  await app.see({ res: 'paste' });
+  expect((await app.info('link')).text).not.toContain(link);
+  expect((await app.info('convert')).enabled).toBe(false);
+});
+
 test('a link that is not a post is rejected', async ({ app }) => {
   await app.open();
   await app.fill('link', 'https://example.com/');
@@ -254,7 +293,7 @@ test('the commit of an update opens its release page', async ({ app }) => {
   github.update = true;
   await app.openAbout();
   await app.tap('checkUpdate');
-  await app.shell("echo '_ --disable-fre' > /data/local/tmp/chrome-command-line && am force-stop com.android.chrome");
+  await app.skipBrowserWelcome();
   await app.tap('commit');
   await expect.poll(() => github.requests, { timeout: 30_000 }).toContain('/repo/releases/tag/v99.1.0');
 });

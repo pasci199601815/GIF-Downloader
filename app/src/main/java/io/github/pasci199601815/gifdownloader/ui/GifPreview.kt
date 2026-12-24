@@ -31,29 +31,42 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Plays the saved GIF; shows nothing once the user has deleted the file. */
+sealed interface Preview {
+    data object Loading : Preview
+    data class Ready(val gif: Drawable) : Preview
+
+    /** The user has moved or deleted the file. */
+    data object Gone : Preview
+}
+
 @Composable
-fun GifPreview(uri: Uri, tag: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun loadPreview(uri: Uri): Preview {
     val resolver = LocalContext.current.contentResolver
-    val description = stringResource(R.string.gif_preview)
-    val drawable by produceState<Drawable?>(null, uri) {
+    val preview by produceState<Preview>(Preview.Loading, uri) {
         value = withContext(Dispatchers.IO) {
             try {
-                ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, uri))
+                Preview.Ready(ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, uri)))
             } catch (_: IOException) {
-                null
+                Preview.Gone
             } catch (_: SecurityException) {
-                null
+                Preview.Gone
             }
         }
     }
+    return preview
+}
+
+/** Plays the saved GIF. */
+@Composable
+fun GifPreview(preview: Preview, tag: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.gif_preview)
     // The box passes no minimum width on, so a tall GIF gets narrower instead of growing past the height limit.
     Box(modifier, contentAlignment = Alignment.Center) {
         AnimatedVisibility(
-            drawable != null,
+            preview is Preview.Ready,
             enter = fadeIn() + scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.8f),
         ) {
-            drawable?.let { gif ->
+            (preview as? Preview.Ready)?.gif?.let { gif ->
                 Box(
                     Modifier
                         .heightIn(max = 280.dp)

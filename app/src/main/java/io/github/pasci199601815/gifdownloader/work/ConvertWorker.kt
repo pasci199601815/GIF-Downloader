@@ -12,6 +12,7 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.ConversionException
 import io.github.pasci199601815.gifdownloader.GifPipeline
 import io.github.pasci199601815.gifdownloader.Stage
+import io.github.pasci199601815.gifdownloader.post.PostLink
 import io.github.pasci199601815.gifdownloader.settings.FrameRate
 import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
@@ -38,9 +39,16 @@ class ConvertWorker(
     private val notifications = Notifications(context)
 
     override suspend fun doWork(): Result = try {
-        val gifs = convert(inputData.getString(LINK).orEmpty())
-        notifications.showSaved(id, gifs.size)
-        Result.success(workDataOf(GIFS to gifs.map { it.toString() }.toTypedArray()))
+        val post = convert(inputData.getString(LINK).orEmpty())
+        notifications.showSaved(id, post.gifs.size)
+        Result.success(
+            workDataOf(
+                GIFS to post.gifs.map { it.toString() }.toTypedArray(),
+                LINK to PostLink.toPost(post.id),
+                AUTHOR to post.author,
+                POSTED_AT to post.postedAt?.toEpochMilli(),
+            ),
+        )
     } catch (e: ConversionException) {
         Log.w(TAG, "Conversion failed", e)
         notifications.showFailed(id, e.error)
@@ -90,6 +98,8 @@ class ConvertWorker(
         const val STAGE = "stage"
         const val PERCENT = "percent"
         const val GIFS = "gifs"
+        const val AUTHOR = "author"
+        const val POSTED_AT = "posted_at"
         const val ERROR = "error"
         private const val QUALITY = "quality"
         private const val FRAME_RATE = "frame_rate"
