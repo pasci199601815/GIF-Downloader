@@ -3,11 +3,10 @@ package io.github.pasci199601815.gifdownloader.ui
 import android.graphics.ImageDecoder
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
-import android.net.Uri
 import android.widget.ImageView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.pasci199601815.gifdownloader.R
+import io.github.pasci199601815.gifdownloader.work.Gif
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,12 +40,12 @@ sealed interface Preview {
 }
 
 @Composable
-fun loadPreview(uri: Uri): Preview {
+fun loadPreview(gif: Gif): Preview {
     val resolver = LocalContext.current.contentResolver
-    val preview by produceState<Preview>(Preview.Loading, uri) {
+    val preview by produceState(if (gif.aspectRatio == null) Preview.Gone else Preview.Loading, gif.uri) {
         value = withContext(Dispatchers.IO) {
             try {
-                Preview.Ready(ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, uri)))
+                Preview.Ready(ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, gif.uri)))
             } catch (_: IOException) {
                 Preview.Gone
             } catch (_: SecurityException) {
@@ -56,36 +56,41 @@ fun loadPreview(uri: Uri): Preview {
     return preview
 }
 
-/** Plays the saved GIF. */
+/** Plays the saved GIF. Has its final size from the start, so that the list does not move while the GIF loads. */
 @Composable
-fun GifPreview(preview: Preview, tag: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.gif_preview)
+fun GifPreview(gif: Gif, preview: Preview, tag: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val drawable = (preview as? Preview.Ready)?.gif
+    val aspectRatio = drawable?.run { intrinsicWidth.toFloat() / intrinsicHeight } ?: gif.aspectRatio
     // The box passes no minimum width on, so a tall GIF gets narrower instead of growing past the height limit.
     Box(modifier, contentAlignment = Alignment.Center) {
-        AnimatedVisibility(
-            preview is Preview.Ready,
-            enter = fadeIn() + scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), initialScale = 0.8f),
-        ) {
-            (preview as? Preview.Ready)?.gif?.let { gif ->
-                Box(
-                    Modifier
-                        .heightIn(max = 280.dp)
-                        .aspectRatio(gif.intrinsicWidth.toFloat() / gif.intrinsicHeight)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClickLabel = stringResource(R.string.open), onClick = onOpen)
-                        .testTag(tag),
-                ) {
-                    AndroidView(
-                        factory = { ImageView(it).apply { contentDescription = description } },
-                        update = {
-                            it.setImageDrawable(gif)
-                            (gif as? Animatable)?.start()
-                        },
-                        onRelease = { (gif as? Animatable)?.stop() },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+        if (preview != Preview.Gone && aspectRatio != null) {
+            Box(
+                Modifier
+                    .heightIn(max = 280.dp)
+                    .aspectRatio(aspectRatio)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClickLabel = stringResource(R.string.open), onClick = onOpen)
+                    .testTag(tag),
+            ) {
+                AnimatedVisibility(drawable != null, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())) {
+                    drawable?.let { Player(it) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Player(gif: Drawable) {
+    val description = stringResource(R.string.gif_preview)
+    AndroidView(
+        factory = { ImageView(it).apply { contentDescription = description } },
+        Modifier.fillMaxSize(),
+        onRelease = { (gif as? Animatable)?.stop() },
+        update = {
+            it.setImageDrawable(gif)
+            (gif as? Animatable)?.start()
+        },
+    )
 }

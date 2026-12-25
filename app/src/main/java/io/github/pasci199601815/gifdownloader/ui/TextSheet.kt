@@ -2,6 +2,8 @@ package io.github.pasci199601815.gifdownloader.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollIndicatorState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,9 +22,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.nonInteractiveScrollbar
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +53,10 @@ internal fun <T : Any> TextSheet(
     onDismiss: () -> Unit,
     content: LazyListScope.(T) -> Unit,
 ) {
-    // Opening the sheet before it has its full height would send it to the top first and then back to the middle.
+    // The sheet opens to the height of its text, so it has to wait for the text.
     if (text == null) return
-    val sheet = rememberModalBottomSheetState()
+    // Material opens long sheets at half height to keep their actions in reach, but this one is there to be read.
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val divider by animateColorAsState(
@@ -81,7 +86,7 @@ internal fun <T : Any> TextSheet(
         }
         HorizontalDivider(color = divider)
         LazyColumn(
-            Modifier.testTag("sheetText"),
+            Modifier.scrollbar(list.scrollIndicatorState).testTag("sheetText"),
             list,
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -96,3 +101,8 @@ internal fun SheetLink(@StringRes text: Int, url: String) {
     val context = LocalContext.current
     TextButton({ context.openLink(url) }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(text)) }
 }
+
+/** Shows how far the text is scrolled, but only while it moves. */
+@Composable
+internal fun Modifier.scrollbar(state: ScrollIndicatorState?): Modifier =
+    if (state == null) this else nonInteractiveScrollbar(state, Orientation.Vertical)

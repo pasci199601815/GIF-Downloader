@@ -2,6 +2,7 @@ package io.github.pasci199601815.gifdownloader.ui
 
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,14 +49,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AboutPane(update: UpdateState, onCheck: () -> Unit) {
+fun AboutPane(scroll: ScrollState, update: UpdateState, onCheck: () -> Unit) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf<Library?>(null) }
     var isChangelogShown by rememberSaveable { mutableStateOf(false) }
     val appName = stringResource(R.string.app_name)
 
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("aboutPane"),
+        Modifier.verticalScroll(scroll).padding(16.dp).testTag("aboutPane"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(

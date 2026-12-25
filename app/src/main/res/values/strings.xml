@@ -11,7 +11,10 @@
     <string name="empty_title">No GIFs yet</string>
     <string name="empty_text">In X, tap Share on a post with a GIF and choose “Save as GIF”. You can also paste a link above.</string>
     <string name="recent">Recent</string>
-    <string name="clear">Clear</string>
+    <string name="scroll_to_top">Scroll to the top</string>
+    <string name="clear_list">Clear list</string>
+    <string name="list_cleared">List cleared</string>
+    <string name="list_cleared_gifs_kept">List cleared. Your GIFs are still saved.</string>
     <string name="retry">Try again</string>
     <string name="share">Share</string>
     <string name="open">Open</string>

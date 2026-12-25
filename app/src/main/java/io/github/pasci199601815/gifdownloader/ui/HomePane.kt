@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -74,28 +75,33 @@ import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.save.GifStore
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import io.github.pasci199601815.gifdownloader.work.Conversion.State
+import io.github.pasci199601815.gifdownloader.work.Gif
 import io.github.pasci199601815.gifdownloader.work.label
 import kotlinx.coroutines.launch
 
 @Composable
 fun HomePane(
     viewModel: MainViewModel,
-    conversions: List<Conversion>,
+    conversions: List<Conversion>?,
     list: LazyListState,
     onConvert: (String) -> Boolean,
+    onClear: () -> Unit,
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
         list,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        // Loads GIFs shortly before they come into view.
+        cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f),
     ) {
         item(key = "form") { LinkForm(viewModel, onConvert) }
+        if (conversions == null) return@LazyColumn
         if (conversions.isEmpty()) {
             item(key = "empty") { EmptyHint(Modifier.animateItem()) }
         } else {
             item(key = "recent") {
-                RecentHeader(conversions.any { it.isFinished }, viewModel::clearFinished, Modifier.animateItem())
+                RecentHeader(conversions.any { it.isFinished }, onClear, Modifier.animateItem())
             }
             items(conversions, key = { it.id }) { conversion ->
                 ConversionCard(
@@ -208,7 +214,7 @@ private fun RecentHeader(canClear: Boolean, onClear: () -> Unit, modifier: Modif
             style = MaterialTheme.typography.titleMedium,
         )
         AnimatedVisibility(canClear, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-            TextButton(onClear, Modifier.testTag("clear")) { Text(stringResource(R.string.clear)) }
+            TextButton(onClear, Modifier.testTag("clear")) { Text(stringResource(R.string.clear_list)) }
         }
     }
 }
@@ -247,13 +253,13 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
 
 /** Shows a single GIF large and several GIFs in two columns. */
 @Composable
-private fun Previews(gifs: List<Uri>, previews: List<Preview>) {
+private fun Previews(gifs: List<Gif>, previews: List<Preview>) {
     val context = LocalContext.current
     val columns = if (gifs.size == 1) 1 else 2
     gifs.withIndex().chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             row.forEach { (index, gif) ->
-                GifPreview(previews[index], "preview$index", { context.openGif(gif) }, Modifier.weight(1f))
+                GifPreview(gif, previews[index], "preview$index", { context.openGif(gif.uri) }, Modifier.weight(1f))
             }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -263,9 +269,8 @@ private fun Previews(gifs: List<Uri>, previews: List<Preview>) {
 @Composable
 private fun PreviewHint(previews: List<Preview>) {
     val text = when {
-        previews.any { it is Preview.Ready } -> pluralStringResource(R.plurals.open_hint, previews.size)
-        previews.any { it is Preview.Loading } -> return
-        else -> pluralStringResource(R.plurals.gifs_gone, previews.size)
+        previews.all { it is Preview.Gone } -> pluralStringResource(R.plurals.gifs_gone, previews.size)
+        else -> pluralStringResource(R.plurals.open_hint, previews.size)
     }
     Text(
         text,
@@ -350,7 +355,7 @@ private fun Actions(state: State, onRetry: () -> Unit, onCancel: () -> Unit) {
             is State.Failed, is State.Cancelled ->
                 TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
             is State.Saved ->
-                TextButton({ context.shareGifs(state.gifs) }, Modifier.testTag("share")) {
+                TextButton({ context.shareGifs(state.gifs.map { it.uri }) }, Modifier.testTag("share")) {
                     Text(stringResource(R.string.share))
                 }
         }

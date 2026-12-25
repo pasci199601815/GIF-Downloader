@@ -12,7 +12,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
@@ -42,13 +45,18 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
@@ -73,13 +81,15 @@ import kotlinx.coroutines.launch
 fun AppScreen(
     viewModel: MainViewModel,
     settings: Settings,
-    conversions: List<Conversion>,
+    conversions: List<Conversion>?,
     onConvert: (String) -> Boolean,
     onInstallUpdate: () -> Unit,
 ) {
     val update by viewModel.update.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     // Kept here so that the list is still scrolled to the same place after a visit to another page.
     val homeList = rememberLazyListState()
+    var pageScroll by remember { mutableStateOf<ScrollState?>(null) }
     val snackbar = remember { SnackbarHostState() }
     viewModel.updatedTo?.let { version ->
         val text = stringResource(R.string.update_done, version)
@@ -88,23 +98,54 @@ fun AppScreen(
             viewModel.forgetFinishedUpdate()
         }
     }
-    val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert) }
+    val cleared = stringResource(
+        if (conversions.orEmpty().any { it.state is Conversion.State.Saved }) R.string.list_cleared_gifs_kept else R.string.list_cleared,
+    )
+    val clear = {
+        viewModel.clearFinished()
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch { snackbar.showSnackbar(cleared) }
+        Unit
+    }
+    val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert, clear) }
     val content = @Composable { page: Page ->
+        val scroll = rememberScrollState()
+        DisposableEffect(scroll) {
+            pageScroll = scroll
+            onDispose { if (pageScroll === scroll) pageScroll = null }
+        }
         when (page) {
-            Page.HELP -> HelpPane()
-            Page.ABOUT -> AboutPane(update, viewModel::checkForUpdate)
-            Page.SETTINGS -> SettingsPane(viewModel, settings)
+            Page.HELP -> HelpPane(scroll)
+            Page.ABOUT -> AboutPane(scroll, update, viewModel::checkForUpdate)
+            Page.SETTINGS -> SettingsPane(scroll, viewModel, settings)
         }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
         val wide = maxWidth >= 600.dp
         val fullPage = viewModel.page.takeUnless { wide }
+        val visibleScrolls = listOfNotNull(homeList.takeIf { fullPage == null }, pageScroll.takeIf { wide || fullPage != null })
+        val isScrolled by remember(visibleScrolls) { derivedStateOf { visibleScrolls.any { it.canScrollBackward } } }
 
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
                 TopAppBar(
+                    modifier = if (isScrolled) {
+                        Modifier.clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = stringResource(R.string.scroll_to_top),
+                        ) {
+                            scope.launch { homeList.takeIf { it in visibleScrolls }?.animateScrollToItem(0) }
+                            scope.launch { pageScroll?.takeIf { it in visibleScrolls }?.animateScrollTo(0) }
+                        }
+                    } else {
+                        Modifier
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.run { if (isScrolled) surfaceContainer else surface },
+                    ),
                     title = {
                         AnimatedContent(fullPage, transitionSpec = textChange(), label = "title") {
                             Text(

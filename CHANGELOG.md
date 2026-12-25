@@ -2,6 +2,14 @@
 
 The app shows the section of the newest version when it offers an update, and all sections under **i (About) → What's new**. It shows them as plain text.
 
+## 2.2.6
+
+- Tap the top bar to get back to the top
+- Smoother scrolling: saved GIFs load before they come into view and no longer push the list around, and the top bar changes color once you scroll
+- "Clear" is now called "Clear list", and a message confirms that your GIFs are still saved
+- Licenses and "What's new" open at full height, and going back closes them in one step
+- Long licenses and changes show a scrollbar while you scroll
+
 ## 2.2.5
 
 - New "What's new" button on the About page: lists the changes of every version, also without internet, and links to all releases on GitHub

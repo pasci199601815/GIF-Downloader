@@ -13,12 +13,17 @@ import androidx.work.await
 import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.Stage
 import io.github.pasci199601815.gifdownloader.post.PostLink
+import io.github.pasci199601815.gifdownloader.save.GifStore
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -32,20 +37,25 @@ data class Conversion(val id: UUID, val link: String, val addedAt: Long, val sta
         data class Running(val stage: Stage, val percent: Int?) : State
 
         /** [author] is null for GIFs saved before 2.2.1, which did not keep it. */
-        data class Saved(val gifs: List<Uri>, val author: String?, val postedAt: Instant?) : State
+        data class Saved(val gifs: List<Gif>, val author: String?, val postedAt: Instant?) : State
         data class Failed(val error: ConversionError) : State
         data object Cancelled : State
     }
 }
+
+/** [aspectRatio] lets the list keep the space for a GIF that is still loading. It is null when the GIF was moved or deleted. */
+data class Gif(val uri: Uri, val aspectRatio: Float?)
 
 /** Conversions run in WorkManager, so they finish even when the user goes straight back to X. */
 class ConversionQueue(context: Context) {
     private val workManager = WorkManager.getInstance(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val adding = Mutex()
+    private val store = GifStore(context)
+    private val aspectRatios = ConcurrentHashMap<Uri, Float>()
 
     val conversions: Flow<List<Conversion>> = workManager.getWorkInfosByTagFlow(ConvertWorker.TAG).map { works ->
-        works.map(::toConversion).sortedByDescending { it.addedAt }
+        coroutineScope { works.map { async { toConversion(it) } }.awaitAll() }.sortedByDescending { it.addedAt }
     }
 
     /** Keeps [settings] with the conversion. Returns false when [text] holds no link to a post. */
@@ -82,7 +92,7 @@ class ConversionQueue(context: Context) {
         workManager.pruneWork()
     }
 
-    private fun toConversion(work: WorkInfo) = Conversion(
+    private suspend fun toConversion(work: WorkInfo) = Conversion(
         id = work.id,
         // The worker knows which post a short link leads to.
         link = work.outputData.getString(ConvertWorker.LINK) ?: work.tagValue(LINK_TAG).orEmpty(),
@@ -94,7 +104,7 @@ class ConversionQueue(context: Context) {
                 percent = work.progress.getInt(ConvertWorker.PERCENT, -1).takeIf { it >= 0 },
             )
             WorkInfo.State.SUCCEEDED -> Conversion.State.Saved(
-                gifs = work.outputData.getStringArray(ConvertWorker.GIFS).orEmpty().map { it.toUri() },
+                gifs = work.outputData.getStringArray(ConvertWorker.GIFS).orEmpty().map { toGif(it.toUri()) },
                 author = work.outputData.getString(ConvertWorker.AUTHOR),
                 postedAt = work.outputData.getLong(ConvertWorker.POSTED_AT, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli),
             )
@@ -104,6 +114,11 @@ class ConversionQueue(context: Context) {
             WorkInfo.State.CANCELLED -> Conversion.State.Cancelled
         },
     )
+
+    private suspend fun toGif(uri: Uri): Gif {
+        val aspectRatio = aspectRatios[uri] ?: store.aspectRatio(uri)?.also { aspectRatios[uri] = it }
+        return Gif(uri, aspectRatio)
+    }
 
     private val WorkInfo.addedAt get() = tagValue(TIME_TAG)?.toLong() ?: 0
 
