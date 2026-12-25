@@ -15,7 +15,9 @@ import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.settings.ThemeMode
 import io.github.pasci199601815.gifdownloader.update.UpdateState
+import io.github.pasci199601815.gifdownloader.update.Version
 import io.github.pasci199601815.gifdownloader.work.Conversion
+import io.github.pasci199601815.gifdownloader.work.Notifications
 import java.util.UUID
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +42,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Null on the main screen. */
     var page by mutableStateOf<Page?>(null)
+        private set
+
+    /** The version to tell about after an update. */
+    var updatedTo by mutableStateOf<Version?>(null)
         private set
 
     init {
@@ -96,6 +102,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun installRememberedUpdate() = app.updater.installRemembered()
 
     fun continueInstall() = app.updater.askToInstall()
+
+    fun showFinishedUpdate() {
+        updatedTo = app.updater.takeFinished() ?: return
+        Notifications(app).hideUpdate()
+    }
+
+    fun forgetFinishedUpdate() {
+        updatedTo = null
+    }
 
     fun dismissUpdate() = app.updater.dismiss()
 

@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleShare(intent)
+        viewModel.showFinishedUpdate()
         setContent {
             // Drawing nothing until the settings are read avoids a flash of the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent

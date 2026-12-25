@@ -178,12 +178,18 @@ class Updater(
         question = null
     }
 
-    /** Called in the new version after an update. */
+    /** Called in the new version after an update. The update stays wanted until [takeFinished] tells about it. */
     fun finish() {
-        val installed = store.wanted?.version ?: return
-        if (installed > current) return
-        store.clear()
+        val update = store.wanted?.takeIf { it.version <= current } ?: return
+        store.apk(update).delete()
         notify(context.getString(R.string.update_done, current))
+    }
+
+    /** Returns the new version the first time that this is called after an update, even if [finish] did not run yet. */
+    fun takeFinished(): Version? {
+        if (store.wanted.let { it == null || it.version > current }) return null
+        store.clear()
+        return current
     }
 
     /** Drops the result of an earlier check, which may no longer be true. */

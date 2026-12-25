@@ -34,6 +34,9 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -77,6 +80,14 @@ fun AppScreen(
     val update by viewModel.update.collectAsStateWithLifecycle()
     // Kept here so that the list is still scrolled to the same place after a visit to another page.
     val homeList = rememberLazyListState()
+    val snackbar = remember { SnackbarHostState() }
+    viewModel.updatedTo?.let { version ->
+        val text = stringResource(R.string.update_done, version)
+        LaunchedEffect(version) {
+            snackbar.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
+            viewModel.forgetFinishedUpdate()
+        }
+    }
     val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert) }
     val content = @Composable { page: Page ->
         when (page) {
@@ -125,6 +136,7 @@ fun AppScreen(
                     },
                 )
             },
+            snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             Box(Modifier.padding(padding)) {
                 if (wide) {

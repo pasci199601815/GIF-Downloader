@@ -89,6 +89,11 @@ class App {
     await expect(() => this.device.wait(selector, { timeout: 3_000 })).toPass({ timeout, intervals: [0] });
   }
 
+  /** Playwright's own wait for a missing element never ends. */
+  async gone(selector) {
+    await expect(() => expect(this.device.wait(selector, { timeout: 1_000 })).rejects.toThrow()).toPass({ timeout: 30_000 });
+  }
+
   async shell(command) {
     return (await this.device.shell(command)).toString();
   }
@@ -170,6 +175,20 @@ class App {
   /** Changes each time the app is installed. */
   async installTime() {
     return this.shell(`dumpsys package ${APP} | grep lastUpdateTime`);
+  }
+
+  /**
+   * Installs the update that the app remembers. All tests share one APK, so the remembered version becomes the one in
+   * that APK first.
+   */
+  async finishUpdate(version) {
+    const file = `/data/data/${APP}/cache/updates/wanted.json`;
+    const wanted = JSON.parse(await this.shell(`su 0 cat ${file}`));
+    const [major, minor, bugfix] = version.split('.').map(Number);
+    const text = Buffer.from(JSON.stringify({ ...wanted, version: { major, minor, bugfix } })).toString('base64');
+    // Only root may write there. Unlike a new file, the existing one stays readable for the app.
+    await this.shell(`echo ${text} | base64 -d | su 0 tee ${file}`);
+    adb('install', '-r', APK);
   }
 
   async scrollDown() {
