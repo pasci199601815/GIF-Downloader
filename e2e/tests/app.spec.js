@@ -40,6 +40,19 @@ test('"Don\'t ask again" saves the next share right away', async ({ app }) => {
   expect(await app.topActivity()).not.toContain(APP);
 });
 
+test('"Don\'t ask again" also counts when the sheet is closed without saving', async ({ app }) => {
+  await app.share('https://x.com/jack/status/20');
+  await app.tap('stopAsking');
+  await app.see({ res: 'stopAsking', checked: true });
+  await app.shell('input keyevent BACK');
+  await expect.poll(() => app.topActivity()).not.toContain(APP);
+  expect(await app.savedGifs()).toHaveLength(0);
+
+  await app.share('https://x.com/jack/status/20');
+  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
+  expect(await app.topActivity()).not.toContain(APP);
+});
+
 test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
   await app.stopAsking();
   await app.share('Look at this https://goyimx.com/jack/status/20?s=46');

@@ -44,12 +44,11 @@ fun AskSheet(
     viewModel: MainViewModel,
     settings: Settings,
     link: String,
-    onSave: (stopAsking: Boolean) -> Unit,
+    onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
-    var stopAsking by rememberSaveable { mutableStateOf(false) }
     var saved by rememberSaveable { mutableStateOf(false) }
 
     ModalBottomSheet(onDismiss, Modifier.semantics { testTagsAsResourceId = true }, sheetState = sheet) {
@@ -82,12 +81,12 @@ fun AskSheet(
                 Modifier
                     .fillMaxWidth()
                     .testTag("stopAsking")
-                    .toggleable(stopAsking, role = Role.Checkbox) { stopAsking = it }
+                    .toggleable(!settings.askBeforeSaving, role = Role.Checkbox) { viewModel.setAskBeforeSaving(!it) }
                     .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Checkbox(stopAsking, onCheckedChange = null)
+                Checkbox(!settings.askBeforeSaving, onCheckedChange = null)
                 Column {
                     Text(stringResource(R.string.ask_stop), style = MaterialTheme.typography.bodyLarge)
                     Hint(stringResource(R.string.ask_stop_hint))
@@ -96,7 +95,7 @@ fun AskSheet(
             Button(
                 onClick = {
                     saved = true
-                    onSave(stopAsking)
+                    onSave()
                     scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
                 },
                 ButtonDefaults.shapes(),
