@@ -117,6 +117,7 @@
     <string name="update_done">Updated to version %1$s</string>
     <string name="update_failed">The update could not be downloaded</string>
     <string name="changelog">What\'s new</string>
+    <string name="all_releases">All releases on GitHub</string>
     <string name="install">Install</string>
     <string name="install_again">Install again</string>
     <string name="later">Later</string>
