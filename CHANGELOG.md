@@ -2,6 +2,10 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.2.3
+
+- "Don't ask again" now also counts when you close the sheet without saving
+
 ## 2.2.2
 
 - On Android 11, the update now continues after you allow installs from this app; before, the app closed and forgot it

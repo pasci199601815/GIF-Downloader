@@ -25,13 +25,12 @@ class AskActivity : ComponentActivity() {
         setContent {
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
             AppTheme(settings.theme.isDark()) {
-                AskSheet(viewModel, settings, link, onSave = { stopAsking -> save(link, stopAsking) }, onDismiss = ::finish)
+                AskSheet(viewModel, settings, link, onSave = { save(link) }, onDismiss = ::finish)
             }
         }
     }
 
-    private fun save(link: String, stopAsking: Boolean) {
-        if (stopAsking) viewModel.setAskBeforeSaving(false)
+    private fun save(link: String) {
         viewModel.convert(link)
         if (Notifications(this).canShowResults()) {
             Toast.makeText(this, R.string.share_started, Toast.LENGTH_SHORT).show()
