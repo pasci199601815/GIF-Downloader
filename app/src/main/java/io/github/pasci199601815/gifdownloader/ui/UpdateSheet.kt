@@ -186,12 +186,7 @@ private fun Changelog(text: String) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.changelog), style = MaterialTheme.typography.titleSmall)
-            text.lines().filter { it.isNotBlank() }.forEach { line ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (line.startsWith("- ")) Text("•", style = MaterialTheme.typography.bodyMedium)
-                    Text(line.removePrefix("- "), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            ChangeList(text)
         }
     }
 }

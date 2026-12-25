@@ -413,18 +413,44 @@ test('the app tells once that an update is installed', async ({ app }) => {
   await app.gone({ text: `Updated to version ${VERSION}` });
 });
 
+test('the changes of all versions are listed without internet', async ({ app }) => {
+  await app.openAbout();
+  await app.shell('cmd connectivity airplane-mode enable');
+  try {
+    await app.tap('whatsNew');
+    await app.see({ res: 'sheetTitle', text: "What's new" });
+    await app.see({ text: `Version ${VERSION}` });
+
+    for (let i = 0; i < 12; i++) await app.shell('input swipe 540 1800 540 600 100');
+    await app.see({ text: 'Version 1.0.0' });
+    await app.see({ res: 'sheetTitle', text: "What's new" });
+    await app.tap('closeSheet');
+    await app.gone({ res: 'sheetText' });
+  } finally {
+    await app.shell('cmd connectivity airplane-mode disable');
+  }
+});
+
+test('the changes link to all releases', async ({ app }) => {
+  await app.openAbout();
+  await app.tap('whatsNew');
+  await app.skipBrowserWelcome();
+  await app.device.tap({ text: 'All releases on GitHub' });
+  await expect.poll(() => github.requests, { timeout: 30_000 }).toContain('/repo/releases');
+});
+
 test('the libraries and their licenses are listed', async ({ app }) => {
   await app.openAbout();
   await app.scrollDown();
   await app.device.tap({ text: 'OkHttp' });
-  await app.see({ res: 'license' });
+  await app.see({ res: 'sheetText' });
   await app.see({ text: 'Project page' });
 
   // Fills the screen first, then scrolls the text.
   for (let i = 0; i < 3; i++) await app.shell('input swipe 540 1800 540 600 150');
   await app.gone({ text: 'Project page' });
-  await app.see({ res: 'licenseTitle', text: 'OkHttp' });
-  await app.tap('closeLicense');
-  await app.gone({ res: 'license' });
+  await app.see({ res: 'sheetTitle', text: 'OkHttp' });
+  await app.tap('closeSheet');
+  await app.gone({ res: 'sheetText' });
   await app.see({ res: 'aboutPane' });
 });

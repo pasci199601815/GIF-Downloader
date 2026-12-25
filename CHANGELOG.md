@@ -1,6 +1,10 @@
 # Changelog
 
-The app shows the section of the newest version when it offers an update.
+The app shows the section of the newest version when it offers an update, and all sections under **i (About) → What's new**. It shows them as plain text.
+
+## 2.2.5
+
+- New "What's new" button on the About page: lists the changes of every version, also without internet, and links to all releases on GitHub
 
 ## 2.2.4
 
@@ -64,7 +68,7 @@ The app shows the section of the newest version when it offers an update.
 
 ## 1.0.1
 
-- New package name: `io.github.pasci199601815.twittergifconverter`. Android treats this as a separate app, so uninstall 1.0.0 and choose your settings again. Saved GIFs are kept.
+- New package name: io.github.pasci199601815.twittergifconverter. Android treats this as a separate app, so uninstall 1.0.0 and choose your settings again. Saved GIFs are kept.
 
 ## 1.0.0
 
