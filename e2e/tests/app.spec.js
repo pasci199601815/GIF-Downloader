@@ -144,6 +144,24 @@ test('a post with several GIFs shows each of them, and a tap opens the right one
     .toContain(`/images/media/${id} typ=image/gif`);
 });
 
+test('a tap on the top bar leads back to the top, and clearing the list keeps the GIFs', async ({ app }) => {
+  await app.open();
+  for (let count = 1; count <= 3; count++) {
+    await app.fill('link', 'https://x.com/jack/status/20');
+    await app.tap('convert');
+    await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(count);
+  }
+  await app.shell('input swipe 540 1800 540 600 150');
+  await app.gone({ res: 'link' });
+  await app.device.tap({ text: 'GIF Downloader' });
+  await app.see({ res: 'link' });
+
+  await app.tap('clear');
+  await app.see({ text: 'List cleared. Your GIFs are still saved.' });
+  await app.see({ text: 'No GIFs yet' });
+  expect(await app.savedGifs()).toHaveLength(3);
+});
+
 test('a saved GIF names the author and date, leads to the post, and says when it was deleted', async ({ app }) => {
   await app.open();
   await app.fill('link', 'https://x.com/jack/status/20');

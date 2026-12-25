@@ -2,6 +2,8 @@ package io.github.pasci199601815.gifdownloader.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollIndicatorState
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,6 +25,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -83,7 +86,7 @@ internal fun <T : Any> TextSheet(
         }
         HorizontalDivider(color = divider)
         LazyColumn(
-            Modifier.testTag("sheetText"),
+            Modifier.scrollbar(list.scrollIndicatorState).testTag("sheetText"),
             list,
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -98,3 +101,8 @@ internal fun SheetLink(@StringRes text: Int, url: String) {
     val context = LocalContext.current
     TextButton({ context.openLink(url) }, contentPadding = PaddingValues(0.dp)) { Text(stringResource(text)) }
 }
+
+/** Shows how far the text is scrolled, but only while it moves. */
+@Composable
+internal fun Modifier.scrollbar(state: ScrollIndicatorState?): Modifier =
+    if (state == null) this else nonInteractiveScrollbar(state, Orientation.Vertical)

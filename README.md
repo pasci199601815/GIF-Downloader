@@ -13,7 +13,7 @@ The conversion runs in the background and a notification tells you when the GIF 
 
 Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com work. Any other site works too if its links contain `/status/<id>`.
 
-**Recent:** a tap on a saved GIF opens it, and a tap on the author and date below it opens the post on X.
+**Recent:** a tap on a saved GIF opens it, and a tap on the author and date below it opens the post on X. A tap on the top bar leads back to the top. **Clear list** only empties the list, the GIFs stay saved.
 
 **Settings:** GIF quality, maximum frame rate, destination folder, asking before a shared post is saved, and a light, dark or system theme.
 

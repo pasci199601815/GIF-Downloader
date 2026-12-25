@@ -180,9 +180,10 @@ private fun ReleaseTime(time: Instant) {
 
 @Composable
 private fun Changelog(text: String) {
+    val scroll = rememberScrollState()
     Card(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("changelog"),
+            Modifier.scrollbar(scroll.scrollIndicatorState).verticalScroll(scroll).padding(16.dp).testTag("changelog"),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.changelog), style = MaterialTheme.typography.titleSmall)

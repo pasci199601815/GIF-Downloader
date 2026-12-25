@@ -32,8 +32,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val settings: StateFlow<Settings?> =
         app.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val conversions: StateFlow<List<Conversion>> =
-        app.queue.conversions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Null until they are loaded. */
+    val conversions: StateFlow<List<Conversion>?> =
+        app.queue.conversions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     var link by mutableStateOf("")
         private set

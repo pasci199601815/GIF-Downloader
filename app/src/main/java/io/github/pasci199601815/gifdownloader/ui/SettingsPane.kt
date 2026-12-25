@@ -11,12 +11,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -49,9 +49,9 @@ import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.settings.ThemeMode
 
 @Composable
-fun SettingsPane(viewModel: MainViewModel, settings: Settings) {
+fun SettingsPane(scroll: ScrollState, viewModel: MainViewModel, settings: Settings) {
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("settingsPane"),
+        Modifier.verticalScroll(scroll).padding(16.dp).testTag("settingsPane"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         GifOptions(viewModel, settings)

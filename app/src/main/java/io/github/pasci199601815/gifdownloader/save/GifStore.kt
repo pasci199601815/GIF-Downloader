@@ -2,6 +2,7 @@ package io.github.pasci199601815.gifdownloader.save
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
@@ -31,6 +32,19 @@ class GifStore(private val context: Context) {
         } catch (e: SecurityException) {
             throw ConversionException(ConversionError.FOLDER, e)
         }
+    }
+
+    /** Width divided by height, or null when the GIF was moved or deleted. Only reads the start of the file. */
+    suspend fun aspectRatio(gif: Uri): Float? = withContext(Dispatchers.IO) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        try {
+            resolver.openInputStream(gif)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        } catch (_: IOException) {
+            return@withContext null
+        } catch (_: SecurityException) {
+            return@withContext null
+        }
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth.toFloat() / bounds.outHeight else null
     }
 
     private fun saveToPictures(gif: File, name: String): Uri {

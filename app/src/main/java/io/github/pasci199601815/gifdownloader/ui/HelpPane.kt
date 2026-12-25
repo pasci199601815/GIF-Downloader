@@ -1,6 +1,7 @@
 package io.github.pasci199601815.gifdownloader.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -37,9 +37,9 @@ private val shareSteps =
 private val pasteSteps = listOf(R.string.help_paste_1, R.string.help_paste_2, R.string.help_paste_3)
 
 @Composable
-fun HelpPane() {
+fun HelpPane(scroll: ScrollState) {
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(16.dp).testTag("helpPane"),
+        Modifier.verticalScroll(scroll).padding(16.dp).testTag("helpPane"),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Section(R.string.help_share, Modifier.appear(0)) { Steps(shareSteps, firstIndex = 1) }

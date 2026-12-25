@@ -106,6 +106,7 @@ fun ColorScheme.animated(): ColorScheme = copy(
     surface = animate(surface),
     onSurface = animate(onSurface),
     onSurfaceVariant = animate(onSurfaceVariant),
+    surfaceContainer = animate(surfaceContainer),
     surfaceContainerLow = animate(surfaceContainerLow),
     surfaceContainerHigh = animate(surfaceContainerHigh),
     surfaceContainerHighest = animate(surfaceContainerHighest),
