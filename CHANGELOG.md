@@ -2,6 +2,10 @@
 
 The app shows the section of the newest version when it offers an update, and all sections under **i (About) → What's new**. It shows them as plain text.
 
+## 2.2.6
+
+- Licenses and "What's new" open at full height, and going back closes them in one step
+
 ## 2.2.5
 
 - New "What's new" button on the About page: lists the changes of every version, also without internet, and links to all releases on GitHub

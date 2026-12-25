@@ -446,11 +446,17 @@ test('the libraries and their licenses are listed', async ({ app }) => {
   await app.see({ res: 'sheetText' });
   await app.see({ text: 'Project page' });
 
-  // Fills the screen first, then scrolls the text.
-  for (let i = 0; i < 3; i++) await app.shell('input swipe 540 1800 540 600 150');
+  // The first swipe already scrolls the text, because the sheet opens at full height.
+  await app.shell('input swipe 540 1800 540 600 150');
   await app.gone({ text: 'Project page' });
   await app.see({ res: 'sheetTitle', text: 'OkHttp' });
   await app.tap('closeSheet');
+  await app.gone({ res: 'sheetText' });
+  await app.see({ res: 'aboutPane' });
+
+  await app.device.tap({ text: 'OkHttp' });
+  await app.see({ res: 'sheetText' });
+  await app.shell('input keyevent BACK');
   await app.gone({ res: 'sheetText' });
   await app.see({ res: 'aboutPane' });
 });

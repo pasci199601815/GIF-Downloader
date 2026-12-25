@@ -20,9 +20,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,9 +50,10 @@ internal fun <T : Any> TextSheet(
     onDismiss: () -> Unit,
     content: LazyListScope.(T) -> Unit,
 ) {
-    // Opening the sheet before it has its full height would send it to the top first and then back to the middle.
+    // The sheet opens to the height of its text, so it has to wait for the text.
     if (text == null) return
-    val sheet = rememberModalBottomSheetState()
+    // Material opens long sheets at half height to keep their actions in reach, but this one is there to be read.
+    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val divider by animateColorAsState(
