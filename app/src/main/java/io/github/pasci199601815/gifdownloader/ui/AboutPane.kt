@@ -2,6 +2,7 @@ package io.github.pasci199601815.gifdownloader.ui
 
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,37 +14,46 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -51,6 +61,7 @@ import io.github.pasci199601815.gifdownloader.BuildConfig
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.update.UpdateState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -155,7 +166,7 @@ private fun LibraryList(onShow: (Library) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LicenseSheet(library: Library, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -164,15 +175,39 @@ private fun LicenseSheet(library: Library, onDismiss: () -> Unit) {
     }
     // Opening the sheet before it has its full height would send it to the top first and then back to the middle.
     val paragraphs = text ?: return
-    ModalBottomSheet(onDismiss, Modifier.semantics { testTagsAsResourceId = true }) {
+    val sheet = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
+    val list = rememberLazyListState()
+    val divider by animateColorAsState(
+        if (list.canScrollBackward) MaterialTheme.colorScheme.outlineVariant else Color.Transparent,
+        label = "divider",
+    )
+    ModalBottomSheet(onDismiss, Modifier.semantics { testTagsAsResourceId = true }, sheetState = sheet) {
+        Row(Modifier.padding(start = 24.dp, end = 12.dp, bottom = 8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    library.name,
+                    Modifier.testTag("licenseTitle").semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Hint("${library.owner} · ${stringResource(library.license.label)}")
+            }
+            IconButton(
+                onClick = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } },
+                IconButtonDefaults.shapes(),
+                Modifier.testTag("closeLicense"),
+            ) {
+                Icon(Icons.Filled.Close, stringResource(R.string.close))
+            }
+        }
+        HorizontalDivider(color = divider)
         LazyColumn(
             Modifier.testTag("license"),
+            list,
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(library.name, style = MaterialTheme.typography.titleLarge)
-                Hint("${library.owner} · ${stringResource(library.license.label)}")
                 TextButton({ context.openLink(library.url) }, contentPadding = PaddingValues(0.dp)) {
                     Text(stringResource(R.string.project_page))
                 }

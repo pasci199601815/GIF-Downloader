@@ -2,6 +2,11 @@
 
 The app shows the section of the newest version when it offers an update.
 
+## 2.2.4
+
+- After an update, the app confirms the new version the first time you open it
+- The license of a library has an X that closes it, and the library's name stays visible while you scroll
+
 ## 2.2.3
 
 - "Don't ask again" now also counts when you close the sheet without saving

@@ -21,7 +21,7 @@ Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter
 
 **Help:** the **?** button at the top explains the steps, and the **i** button shows the version, updates, privacy and libraries.
 
-**Updates:** **i (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it. The first time, Android asks you to allow installs from this app. The download continues when you leave the app and stays saved until it is installed. Android 12 and newer usually install it without another question.
+**Updates:** **i (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it. The first time, Android asks you to allow installs from this app. The download continues when you leave the app and stays saved until it is installed. Android 12 and newer usually install it without another question. The app confirms the new version the next time you open it.
 
 ## Install
 

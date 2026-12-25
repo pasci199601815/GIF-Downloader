@@ -389,10 +389,42 @@ test('a failed update download can be tried again', async ({ app }) => {
   await app.see({ res: 'install' });
 });
 
+test('the app tells once that an update is installed', async ({ app }) => {
+  github.update = true;
+  await app.allowInstalls('allow');
+  await app.openAbout();
+  await app.tap('checkUpdate');
+  await app.tap('install');
+  await app.see({ res: 'updateNotice' });
+  await app.leave();
+  await app.finishUpdate(VERSION);
+  await expect.poll(() => app.notifications()).toContain(`Updated to version ${VERSION}`);
+
+  await app.open();
+  await app.see({ text: `Updated to version ${VERSION}` });
+  expect(await app.notifications()).toEqual([]);
+  await app.device.tap({ desc: 'Dismiss' });
+  await app.gone({ text: `Updated to version ${VERSION}` });
+
+  await app.leave();
+  await app.closeInBackground();
+  await app.open();
+  await app.see({ res: 'link' });
+  await app.gone({ text: `Updated to version ${VERSION}` });
+});
+
 test('the libraries and their licenses are listed', async ({ app }) => {
   await app.openAbout();
   await app.scrollDown();
   await app.device.tap({ text: 'OkHttp' });
   await app.see({ res: 'license' });
   await app.see({ text: 'Project page' });
+
+  // Fills the screen first, then scrolls the text.
+  for (let i = 0; i < 3; i++) await app.shell('input swipe 540 1800 540 600 150');
+  await app.gone({ text: 'Project page' });
+  await app.see({ res: 'licenseTitle', text: 'OkHttp' });
+  await app.tap('closeLicense');
+  await app.gone({ res: 'license' });
+  await app.see({ res: 'aboutPane' });
 });

@@ -67,7 +67,9 @@ class Notifications(private val context: Context) {
 
     fun showFailed(workId: UUID, error: ConversionError) = show(workId.toString(), RESULTS, context.getString(error.message))
 
-    fun showUpdate(text: String) = show("update", UPDATES, text)
+    fun showUpdate(text: String) = show(UPDATE, UPDATES, text)
+
+    fun hideUpdate() = manager.cancel(UPDATE, 0)
 
     fun canShowResults() = manager.areNotificationsEnabled() &&
         manager.getNotificationChannelCompat(RESULTS)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
@@ -97,5 +99,6 @@ class Notifications(private val context: Context) {
         const val PROGRESS = "progress"
         const val RESULTS = "results"
         const val UPDATES = "updates"
+        const val UPDATE = "update"
     }
 }

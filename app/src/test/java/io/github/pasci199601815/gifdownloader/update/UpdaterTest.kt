@@ -6,6 +6,7 @@ import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.testing.WorkManagerTestInitHelper
+import io.github.pasci199601815.gifdownloader.BuildConfig
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -229,7 +230,28 @@ class UpdaterTest {
         updater.install(update.copy(version = Version(1, 0, 0)))
         updater.finish()
         assertEquals(1, messages.size)
+        assertEquals(false, File(folder, "1.0.0.apk").exists())
+    }
+
+    @Test
+    fun `tells about a finished update once`() {
+        updater.remember(update)
+        assertNull(updater.takeFinished())
+        assertEquals(update, UpdateStore(folder).wanted)
+
+        updater.remember(update.copy(version = Version(1, 0, 0)))
+        updater.finish()
+        assertEquals(Version.parse(BuildConfig.VERSION_NAME), newUpdater().takeFinished())
         assertEquals(emptyList<String>(), folder.list().orEmpty().toList())
+        assertNull(newUpdater().takeFinished())
+    }
+
+    @Test
+    fun `does not notify about an update that the main screen already told about`() {
+        updater.remember(update.copy(version = Version(1, 0, 0)))
+        updater.takeFinished()
+        updater.finish()
+        assertEquals(emptyList<String>(), messages)
     }
 
     @Test
