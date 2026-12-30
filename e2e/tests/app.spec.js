@@ -63,15 +63,15 @@ test('the notification shows the first GIF of the post', async ({ app }) => {
 
 test('a GIF can be shared and opened from its notification', async ({ app }) => {
   await app.stopAsking();
+  // Android only expands a single notification by itself, and the buttons are hidden until then.
+  await app.share('https://x.com/jack/status/20');
+  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
   for (const [button, intent] of [['Share', 'CHOOSER'], ['Open', 'VIEW']]) {
-    await app.share('https://x.com/jack/status/20');
-    await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
     await app.shell('cmd statusbar expand-notifications');
     await app.device.tap({ text: button });
     await expect
       .poll(() => app.shell('dumpsys activity activities | grep topResumed -A40 | grep act='), { timeout: 30_000 })
       .toContain(`act=android.intent.action.${intent}`);
-    await app.shell('cmd statusbar collapse');
     await app.shell('input keyevent HOME');
   }
 });
