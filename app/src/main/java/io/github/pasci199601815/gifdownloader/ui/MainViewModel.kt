@@ -14,6 +14,7 @@ import io.github.pasci199601815.gifdownloader.settings.FrameRate
 import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.settings.ThemeMode
+import io.github.pasci199601815.gifdownloader.update.LastCheck
 import io.github.pasci199601815.gifdownloader.update.UpdateState
 import io.github.pasci199601815.gifdownloader.update.Version
 import io.github.pasci199601815.gifdownloader.work.Conversion
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -86,6 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openPage(target: Page) {
         forgetUpdateCheck()
+        if (target == Page.ABOUT) app.updater.markSeen()
         page = target
     }
 
@@ -149,7 +152,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val update: StateFlow<UpdateState> = app.updater.state
 
+    val lastUpdateCheck: StateFlow<LastCheck?> = app.updater.lastCheck
+
     fun checkForUpdate() = save { app.updater.check() }
+
+    fun checkForUpdateDaily() = save { if (app.settings.settings.first().checkForUpdates) app.updater.checkDaily() }
 
     fun forgetUpdateCheck() = app.updater.forgetResult()
 
@@ -182,6 +189,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setTheme(value: ThemeMode) = save { app.settings.setTheme(value) }
 
     fun setAskBeforeSaving(value: Boolean) = app.applicationScope.launch { app.settings.setAskBeforeSaving(value) }
+
+    fun setCheckForUpdates(value: Boolean) = save { app.settings.setCheckForUpdates(value) }
 
     fun setFolder(uri: Uri?) {
         if (uri != null) {

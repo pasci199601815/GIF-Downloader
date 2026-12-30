@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         (application as App).isMainScreenVisible = true
         viewModel.continueInstall()
+        viewModel.checkForUpdateDaily()
     }
 
     override fun onStop() {

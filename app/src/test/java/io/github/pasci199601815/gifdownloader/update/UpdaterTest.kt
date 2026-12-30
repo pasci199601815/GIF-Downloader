@@ -39,6 +39,9 @@ class UpdaterTest {
     private val answer = CountDownLatch(1)
     private var apk: String? = "apk"
     private var visible = true
+    private var manifest: String? = null
+    private var time = 0L
+    private var checks = 0
     private val messages = mutableListOf<String>()
     private val updater by lazy { newUpdater() }
     private val update by lazy {
@@ -61,6 +64,10 @@ class UpdaterTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requested.countDown()
                 answer.await()
+                if (request.url.encodedPath.endsWith("/update.json")) {
+                    checks++
+                    return manifest?.let { MockResponse(body = it) } ?: MockResponse(code = 404)
+                }
                 return apk?.takeIf { request.url.encodedPath == "/app.apk" }?.let { MockResponse(body = it) }
                     ?: MockResponse(code = 404)
             }
@@ -264,11 +271,65 @@ class UpdaterTest {
         assertEquals(UpdateState.Idle, updater.state.value)
     }
 
+    @Test
+    fun `checks by itself at most once a day, even after a restart`() = runBlocking {
+        answer.countDown()
+        updater.checkDaily()
+        assertNull(updater.lastCheck.value!!.update)
+
+        manifest = manifest("99.0.0")
+        time += DAY - 1
+        newUpdater().checkDaily()
+        assertEquals(1, checks)
+
+        time++
+        newUpdater().checkDaily()
+        assertEquals(2, checks)
+        val restarted = newUpdater()
+        assertEquals(Version(99, 0, 0), restarted.lastCheck.value!!.update!!.version)
+        assertEquals(UpdateState.Idle, restarted.state.value)
+    }
+
+    @Test
+    fun `an update that was seen is only new again when a newer one comes out`() = runBlocking {
+        answer.countDown()
+        manifest = manifest("99.0.0")
+        updater.checkDaily()
+        assertEquals(false, updater.lastCheck.value!!.isSeen)
+        updater.markSeen()
+
+        time += DAY
+        updater.checkDaily()
+        assertEquals(true, updater.lastCheck.value!!.isSeen)
+
+        time += DAY
+        manifest = manifest("99.0.1")
+        updater.checkDaily()
+        assertEquals(false, updater.lastCheck.value!!.isSeen)
+    }
+
+    @Test
+    fun `a failed check of its own stays silent and is repeated`() = runBlocking {
+        answer.countDown()
+        manifest = "broken"
+        updater.checkDaily()
+        assertNull(updater.lastCheck.value)
+        assertEquals(UpdateState.Idle, updater.state.value)
+
+        manifest = manifest("99.0.0")
+        updater.checkDaily()
+        assertEquals(2, checks)
+    }
+
+    private fun manifest(version: String) =
+        """{"version":"$version","commit":"abcdef1","apk":"app.apk","sha256":"${update.sha256}","changelog":"- New"}"""
+
     private fun newUpdater() = Updater(
         context = context,
         api = UpdateApi(OkHttpClient(), server.url("/repo").toString(), "test"),
         isVisible = { visible },
         notify = { messages += it },
+        now = { time },
     )
 
     private suspend fun download() {
@@ -290,5 +351,9 @@ class UpdaterTest {
         alsoDo()
         answer.countDown()
         job.cancelAndJoin()
+    }
+
+    private companion object {
+        const val DAY = 24 * 60 * 60 * 1000L
     }
 }

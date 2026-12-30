@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -89,6 +91,8 @@ fun AppScreen(
     onInstallUpdate: () -> Unit,
 ) {
     val update by viewModel.update.collectAsStateWithLifecycle()
+    val lastCheck by viewModel.lastUpdateCheck.collectAsStateWithLifecycle()
+    val hasNews = settings.checkForUpdates && lastCheck?.update != null && lastCheck?.isSeen == false
     val scope = rememberCoroutineScope()
     // Kept here so that the list is still scrolled to the same place after a visit to another page.
     val homeList = rememberLazyListState()
@@ -129,7 +133,7 @@ fun AppScreen(
         }
         when (page) {
             Page.HELP -> HelpPane(scroll)
-            Page.ABOUT -> AboutPane(scroll, update, viewModel::checkForUpdate)
+            Page.ABOUT -> AboutPane(scroll, update, lastCheck?.update?.version, viewModel::checkForUpdate)
             Page.SETTINGS -> SettingsPane(scroll, viewModel, settings)
         }
     }
@@ -155,7 +159,7 @@ fun AppScreen(
                             onClose = viewModel::endSelection,
                         )
                     } else {
-                        MainBar(viewModel, wide, isScrolled) {
+                        MainBar(viewModel, wide, isScrolled, hasNews) {
                             scope.launch { homeList.takeIf { it in visibleScrolls }?.animateScrollToItem(0) }
                             scope.launch { pageScroll?.takeIf { it in visibleScrolls }?.animateScrollTo(0) }
                         }
@@ -182,7 +186,13 @@ fun AppScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainBar(viewModel: MainViewModel, wide: Boolean, isScrolled: Boolean, onScrollToTop: () -> Unit) {
+private fun MainBar(
+    viewModel: MainViewModel,
+    wide: Boolean,
+    isScrolled: Boolean,
+    hasNews: Boolean,
+    onScrollToTop: () -> Unit,
+) {
     val fullPage = viewModel.page.takeUnless { wide }
     TopAppBar(
         modifier = if (isScrolled) {
@@ -221,6 +231,7 @@ private fun MainBar(viewModel: MainViewModel, wide: Boolean, isScrolled: Boolean
                         PageButton(
                             page,
                             selected = if (wide) page == (viewModel.page ?: Page.SETTINGS) else null,
+                            hasDot = page == Page.ABOUT && hasNews,
                             onClick = { viewModel.openPage(page) },
                         )
                     }
@@ -276,10 +287,10 @@ private fun OneAtATime(
     }
 }
 
-/** [selected] is null where the button opens a new screen instead of switching the one beside it. */
+/** [selected] is null where the button opens a new screen instead of switching the one beside it. The dot stands for an update. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PageButton(page: Page, selected: Boolean?, onClick: () -> Unit) {
+private fun PageButton(page: Page, selected: Boolean?, hasDot: Boolean, onClick: () -> Unit) {
     val title = stringResource(page.title)
     val colors = MaterialTheme.colorScheme
     val container by animateColorAsState(
@@ -297,14 +308,16 @@ private fun PageButton(page: Page, selected: Boolean?, onClick: () -> Unit) {
             Modifier.testTag(page.name.lowercase()).semantics { if (selected != null) this.selected = selected },
             colors = IconButtonDefaults.iconButtonColors(containerColor = container),
         ) {
-            Icon(
-                when (page) {
-                    Page.HELP -> painterResource(R.drawable.ic_help)
-                    Page.ABOUT -> rememberVectorPainter(Icons.Outlined.Info)
-                    Page.SETTINGS -> rememberVectorPainter(Icons.Outlined.Settings)
-                },
-                title,
-            )
+            BadgedBox(badge = { AnimatedVisibility(hasDot, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) { Badge() } }) {
+                Icon(
+                    when (page) {
+                        Page.HELP -> painterResource(R.drawable.ic_help)
+                        Page.ABOUT -> rememberVectorPainter(Icons.Outlined.Info)
+                        Page.SETTINGS -> rememberVectorPainter(Icons.Outlined.Settings)
+                    },
+                    if (hasDot) stringResource(R.string.about_update) else title,
+                )
+            }
         }
     }
 }

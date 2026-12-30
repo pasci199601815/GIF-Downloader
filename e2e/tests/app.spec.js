@@ -384,6 +384,30 @@ test('the newest version finds no update', async ({ app }) => {
   await app.see({ res: 'updateStatus', text: 'Check for updates' });
 });
 
+test('a new version puts a dot on the About button until it is opened, unless the check is off', async ({ app }) => {
+  const checks = () => github.requests.filter((path) => path.endsWith('/update.json')).length;
+  github.update = true;
+  await app.open();
+  await app.see({ desc: 'About, update available' });
+  await app.tap('about');
+  await app.see({ res: 'updateStatus', text: 'Update to 99.1.0' });
+  await app.tap('back');
+  await app.see({ desc: 'About' });
+  expect(checks()).toBe(1);
+
+  await app.tap('settings');
+  await app.see({ res: 'settingsPane' });
+  await app.scrollDown();
+  await app.tap('checkForUpdates');
+  await app.see({ res: 'checkForUpdates', checked: false });
+  await app.shell(`am force-stop ${APP}`);
+  await app.shell(`su 0 rm /data/data/${APP}/cache/updates_check.json`); // As if a day had passed.
+  await app.open();
+  await app.tap('about');
+  await app.see({ res: 'updateStatus', text: 'Check for updates' });
+  expect(checks()).toBe(1);
+});
+
 test('an update shows its versions, release time and changelog, and its commit opens the release page', async ({ app }) => {
   github.update = true;
   await app.openAbout();
