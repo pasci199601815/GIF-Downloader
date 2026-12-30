@@ -8,6 +8,7 @@ The app shows the section of the newest version when it offers an update, and al
 - "Recent" is now called "History" and keeps your GIFs until you remove them. Before, they disappeared from the list after about a day
 - Hold a GIF or tap "Select" to share or remove several at once. This replaces "Clear list"
 - Removing can also delete the GIF files from your phone, and "Undo" brings them back for a few seconds
+- The app looks for a new version when you open it, at most once a day, and shows a dot on the About button. You can turn this off in Settings
 - Fixed: the app crashed when a GIF had been deleted from a folder you chose yourself
 
 ## 2.2.6

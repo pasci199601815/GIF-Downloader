@@ -55,6 +55,7 @@ class Updater(
     private val api: UpdateApi,
     private val isVisible: () -> Boolean,
     private val notify: (String) -> Unit,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val current = checkNotNull(Version.parse(BuildConfig.VERSION_NAME))
     private val store = UpdateStore(File(context.cacheDir, "updates"))
@@ -70,12 +71,41 @@ class Updater(
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state = mutableState.asStateFlow()
 
+    private val mutableLastCheck = MutableStateFlow(store.lastCheck?.takeIf { it.update == null || it.update.version > current })
+    val lastCheck = mutableLastCheck.asStateFlow()
+
+    /** Looks for an update without showing it. Does nothing if the last successful check is less than a day old. */
+    suspend fun checkDaily() {
+        val last = lastCheck.value
+        if (last != null && now() - last.time in 0 until DAY) return
+        try {
+            val update = api.findUpdate(current)
+            keep(LastCheck(now(), update, isSeen = update != null && last?.isSeen == true && last.update?.version == update.version))
+        } catch (_: IOException) {
+            // The next start of the app tries again.
+        }
+    }
+
+    fun markSeen() {
+        lastCheck.value?.takeIf { it.update != null && !it.isSeen }?.let { keep(it.copy(isSeen = true)) }
+    }
+
+    private fun keep(check: LastCheck) {
+        mutableLastCheck.value = check
+        try {
+            store.lastCheck = check
+        } catch (_: IOException) {
+            // Without free storage it only lasts until the app closes.
+        }
+    }
+
     suspend fun check() {
         if (state.value is UpdateState.Checking) return
         mutableState.value = UpdateState.Checking
         mutableState.value = try {
             val update = api.findUpdate(current)
             store.clear(keep = update)
+            keep(LastCheck(now(), update, isSeen = true))
             update?.let { UpdateState.Available(it) } ?: UpdateState.UpToDate
         } catch (_: IOException) {
             UpdateState.CheckFailed
@@ -225,5 +255,6 @@ class Updater(
 
     private companion object {
         const val WORK = "update"
+        const val DAY = 24 * 60 * 60 * 1000L
     }
 }

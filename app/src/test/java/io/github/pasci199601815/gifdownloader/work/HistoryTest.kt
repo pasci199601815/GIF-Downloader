@@ -1,16 +1,30 @@
 package io.github.pasci199601815.gifdownloader.work
 
 import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.Serializer
 import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.work.HistoryEntry.Removal
 import io.github.pasci199601815.gifdownloader.work.HistoryEntry.Result
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class HistoryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
     @Test
     fun `reads back what it wrote`() = runTest {
         val entries = listOf(
@@ -31,6 +45,30 @@ class HistoryTest {
             listOf(HistoryEntry("a", "https://x.com/i/status/1", 1, Result.Saved(listOf("content://1"), "jack", 5))),
             HistorySerializer.readFrom(file.byteInputStream()),
         )
+    }
+
+    @Test
+    fun `shows a change to readers that start while it is written`() = runTest {
+        val isWriting = CompletableDeferred<Unit>()
+        val mayFinish = CompletableDeferred<Unit>()
+        val serializer = object : Serializer<List<HistoryEntry>> by HistorySerializer {
+            override suspend fun writeTo(t: List<HistoryEntry>, output: OutputStream) {
+                isWriting.complete(Unit)
+                mayFinish.await()
+                HistorySerializer.writeTo(t, output)
+            }
+        }
+        val history = History(DataStoreFactory.create(serializer, scope = backgroundScope) { File(folder.root, "history.json") })
+        assertEquals(emptyList<HistoryEntry>(), history.entries.first())
+
+        val entry = HistoryEntry("a", "https://x.com/i/status/1", 1, Result.Cancelled)
+        launch { history.put(entry) }
+        isWriting.await()
+        val seen = async { history.entries.first { it.isNotEmpty() } }
+        runCurrent()
+        mayFinish.complete(Unit)
+
+        assertEquals(listOf(entry), seen.await())
     }
 
     @Test

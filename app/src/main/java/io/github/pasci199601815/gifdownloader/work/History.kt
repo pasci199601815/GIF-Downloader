@@ -10,7 +10,14 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -51,12 +58,17 @@ class History(private val store: DataStore<List<HistoryEntry>>) {
         },
     )
 
-    val entries: Flow<List<HistoryEntry>> = store.data
+    /** A copy of the [store], whose own flow can miss a change for good when it is first read while that change is written. */
+    private val current = MutableStateFlow<List<HistoryEntry>?>(null)
+    private val changing = Mutex()
+
+    val entries: Flow<List<HistoryEntry>> = current.onStart { if (current.value == null) update { it } }.filterNotNull()
 
     suspend fun put(entry: HistoryEntry) = update { entries -> entries.filterNot { it.id == entry.id } + entry }
 
-    suspend fun update(change: (List<HistoryEntry>) -> List<HistoryEntry>) {
-        store.updateData { change(it) }
+    /** Cannot be cancelled halfway, because the copy would then miss what was written. */
+    suspend fun update(change: (List<HistoryEntry>) -> List<HistoryEntry>) = withContext(NonCancellable) {
+        changing.withLock { current.value = store.updateData { change(it) } }
     }
 }
 

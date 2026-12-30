@@ -40,6 +40,8 @@ data class Settings(
     val folder: String? = null,
     /** Shows the options for each shared post instead of saving it right away. */
     val askBeforeSaving: Boolean = true,
+    /** Looks for a new version when the app opens, at most once a day. */
+    val checkForUpdates: Boolean = true,
 )
 
 private val Context.dataStore by preferencesDataStore("settings")
@@ -54,6 +56,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             theme = enumOr(prefs[THEME], ThemeMode.SYSTEM),
             folder = prefs[FOLDER],
             askBeforeSaving = prefs[ASK_BEFORE_SAVING] ?: true,
+            checkForUpdates = prefs[CHECK_FOR_UPDATES] ?: true,
         )
     }
 
@@ -69,6 +72,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[ASK_BEFORE_SAVING] = value }
     }
 
+    suspend fun setCheckForUpdates(value: Boolean) {
+        store.edit { it[CHECK_FOR_UPDATES] = value }
+    }
+
     private suspend fun set(key: Preferences.Key<String>, value: String?) {
         store.edit { if (value == null) it.remove(key) else it[key] = value }
     }
@@ -82,5 +89,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val THEME = stringPreferencesKey("theme")
         val FOLDER = stringPreferencesKey("folder")
         val ASK_BEFORE_SAVING = booleanPreferencesKey("ask_before_saving")
+        val CHECK_FOR_UPDATES = booleanPreferencesKey("check_for_updates")
     }
 }

@@ -45,11 +45,12 @@ import androidx.compose.ui.unit.dp
 import io.github.pasci199601815.gifdownloader.BuildConfig
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.update.UpdateState
+import io.github.pasci199601815.gifdownloader.update.Version
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun AboutPane(scroll: ScrollState, update: UpdateState, onCheck: () -> Unit) {
+fun AboutPane(scroll: ScrollState, update: UpdateState, newVersion: Version?, onCheck: () -> Unit) {
     val context = LocalContext.current
     var shown by remember { mutableStateOf<Library?>(null) }
     var isChangelogShown by rememberSaveable { mutableStateOf(false) }
@@ -69,7 +70,7 @@ fun AboutPane(scroll: ScrollState, update: UpdateState, onCheck: () -> Unit) {
                 Text(appName, style = MaterialTheme.typography.headlineSmall)
                 Hint(stringResource(R.string.version, BuildConfig.VERSION_NAME))
             }
-            UpdateCheck(update, onCheck)
+            UpdateCheck(update, newVersion, onCheck)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 TextButton({ isChangelogShown = true }, Modifier.testTag("whatsNew")) {
                     Text(stringResource(R.string.changelog))
@@ -96,7 +97,7 @@ fun AboutPane(scroll: ScrollState, update: UpdateState, onCheck: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun UpdateCheck(state: UpdateState, onCheck: () -> Unit) {
+private fun UpdateCheck(state: UpdateState, newVersion: Version?, onCheck: () -> Unit) {
     val checking = state is UpdateState.Checking
     FilledTonalButton(
         onClick = onCheck,
@@ -114,16 +115,16 @@ private fun UpdateCheck(state: UpdateState, onCheck: () -> Unit) {
         }
         AnimatedContent(
             when (state) {
-                is UpdateState.Checking -> R.string.update_checking
-                is UpdateState.UpToDate -> R.string.update_none
-                is UpdateState.CheckFailed -> R.string.update_check_failed
-                else -> R.string.update_check
+                is UpdateState.Checking -> stringResource(R.string.update_checking)
+                is UpdateState.UpToDate -> stringResource(R.string.update_none)
+                is UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
+                else -> newVersion?.let { stringResource(R.string.update_found, it) } ?: stringResource(R.string.update_check)
             },
             Modifier.padding(start = 8.dp),
             transitionSpec = textChange(),
             label = "updateText",
         ) {
-            Text(stringResource(it), Modifier.testTag("updateStatus"))
+            Text(it, Modifier.testTag("updateStatus"))
         }
     }
 }

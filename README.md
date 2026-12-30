@@ -17,13 +17,13 @@ Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter
 
 **History:** keeps every GIF that the app saved until you remove it. A tap on a GIF opens it, and a tap on the author and date below it opens the post on X. Hold an entry or tap **Select** to share or remove several at once. Removing keeps the GIF files unless you tick **Also delete the GIFs from this phone**, and **Undo** brings everything back for a few seconds. A tap on the top bar leads back to the top.
 
-**Settings:** GIF quality, maximum frame rate, destination folder, asking before a shared post is saved, and a light, dark or system theme.
+**Settings:** GIF quality, maximum frame rate, destination folder, asking before a shared post is saved, checking for updates, and a light, dark or system theme.
 
-**Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert.
+**Privacy:** X offers no open lookup, so the app asks fxtwitter.com for the video address and vxtwitter.com as a backup. These services see which post you convert. Updates come from GitHub, which sees your IP address when the app checks for them.
 
 **Help:** the **?** button at the top explains the steps, and the **i** button shows the version, updates, privacy and libraries.
 
-**Updates:** **i (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it. The first time, Android asks you to allow installs from this app. The download continues when you leave the app and stays saved until it is installed. Android 12 and newer usually install it without another question. The app confirms the new version the next time you open it. **i (About) → What's new** lists the changes of every version, also without internet.
+**Updates:** when you open the app, it looks for a newer version at most once a day and shows a dot on the **i** button if there is one. Nothing is downloaded by itself, and **Settings → Check for updates automatically** turns this off. **i (About) → Check for updates** looks for a newer release here on GitHub, shows what changed and installs it. The first time, Android asks you to allow installs from this app. The download continues when you leave the app and stays saved until it is installed. Android 12 and newer usually install it without another question. The app confirms the new version the next time you open it. **i (About) → What's new** lists the changes of every version, also without internet.
 
 ## Install
 
@@ -42,7 +42,7 @@ You need JDK 17 and the Android SDK.
 
 The UI tests use Playwright's Android support and a local stand-in for the lookup service.
 
-CI runs all of these on every pull request, except on those that only change `README.md`.
+CI runs all of these on every pull request and on `main`, except when only `README.md` changed. On `main` they still run then if the current version is not released yet.
 
 ## Releases
 

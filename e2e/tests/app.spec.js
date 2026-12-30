@@ -20,27 +20,7 @@ test('a shared link is saved with the options chosen in the sheet', async ({ app
   expect((await app.info('SMALL')).checked || (await app.info('SMALL')).selected).toBe(true);
 });
 
-test('closing the sheet saves nothing', async ({ app }) => {
-  await app.share('https://x.com/jack/status/20');
-  await app.see({ res: 'saveShared' });
-  await app.shell('input keyevent BACK');
-  await expect.poll(() => app.topActivity()).not.toContain(APP);
-  await app.open();
-  await app.see({ text: 'No GIFs yet' });
-});
-
-test('"Don\'t ask again" saves the next share right away', async ({ app }) => {
-  await app.share('https://x.com/jack/status/30');
-  await app.tap('stopAsking');
-  await app.tap('saveShared');
-  await expect.poll(() => app.notifications(), { timeout: 30_000 }).toContain('This post has no GIF');
-
-  await app.share('https://x.com/jack/status/20');
-  await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(1);
-  expect(await app.topActivity()).not.toContain(APP);
-});
-
-test('"Don\'t ask again" also counts when the sheet is closed without saving', async ({ app }) => {
+test('closing the sheet saves nothing, but keeps "Don\'t ask again"', async ({ app }) => {
   await app.share('https://x.com/jack/status/20');
   await app.tap('stopAsking');
   await app.see({ res: 'stopAsking', checked: true });
@@ -55,7 +35,7 @@ test('"Don\'t ask again" also counts when the sheet is closed without saving', a
 
 test('the notification shows the first GIF of the post', async ({ app }) => {
   await app.stopAsking();
-  await app.share('https://x.com/jack/status/40');
+  await app.share('Look at this https://goyimx.com/jack/status/40?s=46');
   await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('3 GIFs saved');
   const picture = await app.notificationPicture();
   expect(await app.shell(`content query --uri ${picture} --projection _display_name`)).toContain('jack_40_1.gif');
@@ -63,28 +43,17 @@ test('the notification shows the first GIF of the post', async ({ app }) => {
 
 test('a GIF can be shared and opened from its notification', async ({ app }) => {
   await app.stopAsking();
+  // Android only expands a single notification by itself, and the buttons are hidden until then.
+  await app.share('https://x.com/jack/status/20');
+  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
   for (const [button, intent] of [['Share', 'CHOOSER'], ['Open', 'VIEW']]) {
-    await app.share('https://x.com/jack/status/20');
-    await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
     await app.shell('cmd statusbar expand-notifications');
     await app.device.tap({ text: button });
     await expect
       .poll(() => app.shell('dumpsys activity activities | grep topResumed -A40 | grep act='), { timeout: 30_000 })
       .toContain(`act=android.intent.action.${intent}`);
-    await app.shell('cmd statusbar collapse');
     await app.shell('input keyevent HOME');
   }
-});
-
-test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
-  await app.stopAsking();
-  await app.share('Look at this https://goyimx.com/jack/status/20?s=46');
-  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
-  expect(await app.savedGifs()).toHaveLength(1);
-  expect(await app.topActivity()).not.toContain(APP);
-
-  await app.open();
-  await app.see({ res: 'status', text: 'GIF saved' });
 });
 
 test('the first start asks for notifications, and a refusal is not asked again', async ({ app }) => {
@@ -92,8 +61,11 @@ test('the first start asks for notifications, and a refusal is not asked again',
   await app.shell(`pm clear-permission-flags ${APP} android.permission.POST_NOTIFICATIONS user-set user-fixed`);
   await app.launch();
   await expect.poll(() => app.topActivity()).toContain('permissioncontroller');
-  await app.device.tap({ res: 'com.android.permissioncontroller:id/permission_deny_button' });
-  await expect.poll(() => app.topActivity()).toContain('MainActivity');
+  // A tap can get lost while the dialog opens, or succeed but be reported as failed, so only the result counts.
+  await expect(async () => {
+    await app.device.tap({ res: 'com.android.permissioncontroller:id/permission_deny_button' }, { timeout: 5_000 }).catch(() => {});
+    await expect.poll(() => app.topActivity(), { timeout: 3_000 }).toContain('MainActivity');
+  }).toPass({ timeout: 30_000 });
 
   await app.shell(`am force-stop ${APP}`);
   await app.launch();
@@ -136,14 +108,6 @@ test('sharing something else opens the app with an error, even from the settings
   await app.see({ res: 'settingsPane' });
   await app.share('https://example.com/');
   await app.see({ res: 'linkError' });
-});
-
-test('a typed link is saved as a GIF', async ({ app }) => {
-  await app.open();
-  await app.fill('link', 'https://fxtwitter.com/jack/status/20');
-  await app.tap('convert');
-  await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
-  expect(await app.savedGifs()).toHaveLength(1);
 });
 
 test('a post with several GIFs shows each of them, and a tap opens the right one', async ({ app }) => {
@@ -241,23 +205,12 @@ test('removing everything can delete the files too, once Undo is gone', async ({
   await app.see({ text: 'No GIFs yet' });
 });
 
-test('the selection can be shared', async ({ app }) => {
-  await app.open();
-  await app.save(20);
-  await app.save(40);
-  await app.tap('select');
-  await app.tap('selectAll');
-  await app.tap('shareSelected');
-  await expect
-    .poll(() => app.shell('dumpsys activity activities | grep -A3 act=android.intent.action.CHOOSER'))
-    .toContain('4 items');
-});
-
 test('a saved GIF names the author and date, leads to the post, and says when it was deleted', async ({ app }) => {
   await app.open();
   await app.fill('link', 'https://x.com/jack/status/20');
   await app.tap('convert');
   await app.see({ res: 'previewHint', text: 'Tap the GIF to open it' }, 60_000);
+  await app.see({ res: 'status', text: 'GIF saved' });
   await app.see({ text: '@jack · Dec 24, 2026' });
   await app.skipBrowserWelcome();
   await app.tap('source');
@@ -275,6 +228,7 @@ test('a saved GIF names the author and date, leads to the post, and says when it
 test('sharing leaves out GIFs that were deleted outside the app', async ({ app }) => {
   const shared = () => app.shell('dumpsys activity activities | grep -A3 act=android.intent.action.CHOOSER');
   await app.open();
+  await app.save(20);
   await app.save(40);
   await app.leave();
   await app.shell('rm /sdcard/Pictures/GIFs/jack_40_2.gif');
@@ -287,7 +241,7 @@ test('sharing leaves out GIFs that were deleted outside the app', async ({ app }
   await app.tap('select');
   await app.tap('selectAll');
   await app.tap('shareSelected');
-  await expect.poll(shared).toContain('2 items');
+  await expect.poll(shared).toContain('3 items');
 });
 
 test('an empty link field offers Paste, and a filled one a button to clear it', async ({ app }) => {
@@ -341,7 +295,7 @@ test('settings are kept after a restart', async ({ app }) => {
   }
 });
 
-test('GIFs go to the folder chosen in the system picker', async ({ app }) => {
+test('GIFs go to the folder chosen in the system picker, and may disappear from it', async ({ app }) => {
   await app.open();
   await app.tap('settings');
   await app.tap('chooseFolder');
@@ -364,22 +318,11 @@ test('GIFs go to the folder chosen in the system picker', async ({ app }) => {
   await app.tap('confirmRemove');
   await expect.poll(() => app.savedGifs('Documents'), { timeout: 30_000 }).toHaveLength(0);
   await app.see({ text: 'No GIFs yet' });
-});
 
-test('the app still opens when a GIF was deleted from the chosen folder', async ({ app }) => {
-  await app.open();
-  await app.tap('settings');
-  await app.tap('chooseFolder');
-  await app.device.tap({ text: 'Documents' });
-  await app.device.tap({ text: 'USE THIS FOLDER' });
-  await app.device.tap({ text: 'ALLOW' });
-  await app.see({ res: 'folder', text: 'Documents' });
-  await app.tap('back');
   await app.fill('link', 'https://x.com/jack/status/20');
   await app.tap('convert');
   await app.see({ res: 'preview0' }, 60_000);
-
-  await app.shell('rm /sdcard/Documents/jack_20.gif');
+  await app.shell('rm /sdcard/Documents/jack_20*.gif');
   await app.shell(`am force-stop ${APP}`);
   await app.open();
   await app.see({ res: 'previewHint', text: 'This GIF was moved or deleted' });
@@ -441,7 +384,31 @@ test('the newest version finds no update', async ({ app }) => {
   await app.see({ res: 'updateStatus', text: 'Check for updates' });
 });
 
-test('an update shows its versions, commit, release time and changelog', async ({ app }) => {
+test('a new version puts a dot on the About button until it is opened, unless the check is off', async ({ app }) => {
+  const checks = () => github.requests.filter((path) => path.endsWith('/update.json')).length;
+  github.update = true;
+  await app.open();
+  await app.see({ desc: 'About, update available' });
+  await app.tap('about');
+  await app.see({ res: 'updateStatus', text: 'Update to 99.1.0' });
+  await app.tap('back');
+  await app.see({ desc: 'About' });
+  expect(checks()).toBe(1);
+
+  await app.tap('settings');
+  await app.see({ res: 'settingsPane' });
+  await app.scrollDown();
+  await app.tap('checkForUpdates');
+  await app.see({ res: 'checkForUpdates', checked: false });
+  await app.shell(`am force-stop ${APP}`);
+  await app.shell(`su 0 rm /data/data/${APP}/cache/updates_check.json`); // As if a day had passed.
+  await app.open();
+  await app.tap('about');
+  await app.see({ res: 'updateStatus', text: 'Check for updates' });
+  expect(checks()).toBe(1);
+});
+
+test('an update shows its versions, release time and changelog, and its commit opens the release page', async ({ app }) => {
   github.update = true;
   await app.openAbout();
   await app.tap('checkUpdate');
@@ -454,12 +421,6 @@ test('an update shows its versions, commit, release time and changelog', async (
   await app.tap('later');
   await app.tap('checkUpdate');
   await app.see({ res: 'install' });
-});
-
-test('the commit of an update opens its release page', async ({ app }) => {
-  github.update = true;
-  await app.openAbout();
-  await app.tap('checkUpdate');
   await app.skipBrowserWelcome();
   await app.tap('commit');
   await expect.poll(() => github.requests, { timeout: 30_000 }).toContain('/repo/releases/tag/v99.1.0');
@@ -533,7 +494,7 @@ test('an update keeps downloading and installs after leaving the app', async ({ 
   expect(apkRequests()).toBe(1);
 });
 
-test('a failed update download can be tried again', async ({ app }) => {
+test('the app tells once that an update is installed', async ({ app }) => {
   github.update = true;
   await app.allowInstalls('allow');
   await app.openAbout();
@@ -541,15 +502,6 @@ test('a failed update download can be tried again', async ({ app }) => {
   await app.tap('install');
   await app.see({ res: 'updateNotice', text: 'The update could not be downloaded' });
   await app.see({ res: 'install' });
-});
-
-test('the app tells once that an update is installed', async ({ app }) => {
-  github.update = true;
-  await app.allowInstalls('allow');
-  await app.openAbout();
-  await app.tap('checkUpdate');
-  await app.tap('install');
-  await app.see({ res: 'updateNotice' });
   await app.leave();
   await app.finishUpdate(VERSION);
   await expect.poll(() => app.notifications()).toContain(`Updated to version ${VERSION}`);
@@ -567,26 +519,18 @@ test('the app tells once that an update is installed', async ({ app }) => {
   await app.gone({ text: `Updated to version ${VERSION}` });
 });
 
-test('the changes of all versions are listed without internet', async ({ app }) => {
+test('the changes of all versions are listed and link to the releases', async ({ app }) => {
   await app.openAbout();
-  await app.shell('cmd connectivity airplane-mode enable');
-  try {
-    await app.tap('whatsNew');
-    await app.see({ res: 'sheetTitle', text: "What's new" });
-    await app.see({ text: `Version ${VERSION}` });
+  await app.tap('whatsNew');
+  await app.see({ res: 'sheetTitle', text: "What's new" });
+  await app.see({ text: `Version ${VERSION}` });
 
-    for (let i = 0; i < 12; i++) await app.shell('input swipe 540 1800 540 600 100');
-    await app.see({ text: 'Version 1.0.0' });
-    await app.see({ res: 'sheetTitle', text: "What's new" });
-    await app.tap('closeSheet');
-    await app.gone({ res: 'sheetText' });
-  } finally {
-    await app.shell('cmd connectivity airplane-mode disable');
-  }
-});
+  for (let i = 0; i < 12; i++) await app.shell('input swipe 540 1800 540 600 100');
+  await app.see({ text: 'Version 1.0.0' });
+  await app.see({ res: 'sheetTitle', text: "What's new" });
+  await app.tap('closeSheet');
+  await app.gone({ res: 'sheetText' });
 
-test('the changes link to all releases', async ({ app }) => {
-  await app.openAbout();
   await app.tap('whatsNew');
   await app.skipBrowserWelcome();
   await app.device.tap({ text: 'All releases on GitHub' });

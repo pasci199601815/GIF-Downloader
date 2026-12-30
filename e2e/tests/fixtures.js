@@ -264,6 +264,8 @@ export const test = base.extend({
   app: async ({ phone }, use, testInfo) => {
     const app = new App(phone);
     Object.assign(github, { update: false, apk: false, slow: false, requests: [] });
+    // A failed test may have left something open that covers the app.
+    await app.shell('cmd statusbar collapse; input keyevent HOME');
     await app.shell(`pm clear ${APP}`);
     await app.allowInstalls('default');
     await app.askBeforeInstalls(false);

@@ -55,9 +55,24 @@ fun SettingsPane(scroll: ScrollState, viewModel: MainViewModel, settings: Settin
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         GifOptions(viewModel, settings)
-        Section(R.string.sharing) { AskSwitch(settings.askBeforeSaving) { viewModel.setAskBeforeSaving(it) } }
+        Section(R.string.sharing) {
+            SwitchRow(
+                R.string.ask_before_saving,
+                R.string.ask_before_saving_hint,
+                settings.askBeforeSaving,
+                Modifier.testTag("askBeforeSaving"),
+            ) { viewModel.setAskBeforeSaving(it) }
+        }
         Section(R.string.theme) {
             Choices(ThemeMode.entries, settings.theme, ThemeMode::label, viewModel::setTheme)
+        }
+        Section(R.string.updates) {
+            SwitchRow(
+                R.string.update_automatic,
+                R.string.update_automatic_hint,
+                settings.checkForUpdates,
+                Modifier.testTag("checkForUpdates"),
+            ) { viewModel.setCheckForUpdates(it) }
         }
     }
 }
@@ -80,15 +95,21 @@ fun GifOptions(viewModel: MainViewModel, settings: Settings) {
 }
 
 @Composable
-private fun AskSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(
+    @StringRes title: Int,
+    @StringRes hint: Int,
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
-        Modifier.fillMaxWidth().testTag("askBeforeSaving").toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.ask_before_saving), style = MaterialTheme.typography.bodyLarge)
-            Hint(stringResource(R.string.ask_before_saving_hint))
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+            Hint(stringResource(hint))
         }
         Switch(checked, onCheckedChange = null)
     }
