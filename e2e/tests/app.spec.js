@@ -269,6 +269,25 @@ test('a saved GIF names the author and date, leads to the post, and says when it
   await app.shell('rm /sdcard/Pictures/GIFs/jack_20.gif');
   await app.open();
   await app.reads('previewHint', 'This GIF was moved or deleted');
+  await app.gone({ res: 'share' });
+});
+
+test('sharing leaves out GIFs that were deleted outside the app', async ({ app }) => {
+  const shared = () => app.shell('dumpsys activity activities | grep -A3 act=android.intent.action.CHOOSER');
+  await app.open();
+  await app.save(40);
+  await app.leave();
+  await app.shell('rm /sdcard/Pictures/GIFs/jack_40_2.gif');
+  await app.open();
+  await app.tap('share');
+  await expect.poll(shared).toContain('2 items');
+
+  await app.shell('input keyevent BACK');
+  await expect.poll(shared).not.toContain('CHOOSER');
+  await app.tap('select');
+  await app.tap('selectAll');
+  await app.tap('shareSelected');
+  await expect.poll(shared).toContain('2 items');
 });
 
 test('an empty link field offers Paste, and a filled one a button to clear it', async ({ app }) => {

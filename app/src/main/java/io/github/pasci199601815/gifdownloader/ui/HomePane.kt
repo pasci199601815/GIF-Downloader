@@ -410,10 +410,14 @@ private fun Actions(state: State, onRetry: () -> Unit, onCancel: () -> Unit) {
                 TextButton(onCancel, Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
             is State.Failed, is State.Cancelled ->
                 TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
-            is State.Saved ->
-                TextButton({ context.startOrExplain(shareGifs(state.gifs.map { it.uri })) }, Modifier.testTag("share")) {
+            is State.Saved -> if (state.availableGifs.isNotEmpty()) {
+                TextButton(
+                    { context.startOrExplain(shareGifs(state.availableGifs.map { it.uri })) },
+                    Modifier.testTag("share"),
+                ) {
                     Text(stringResource(R.string.share))
                 }
+            }
         }
     }
 }

@@ -42,7 +42,10 @@ data class Conversion(val id: UUID, val link: String, val addedAt: Long, val sta
         data class Running(val stage: Stage, val percent: Int?) : State
 
         /** [author] is null for GIFs saved before 2.2.1, which did not keep it. */
-        data class Saved(val gifs: List<Gif>, val author: String?, val postedAt: Instant?) : State
+        data class Saved(val gifs: List<Gif>, val author: String?, val postedAt: Instant?) : State {
+            /** The GIFs that were not moved or deleted. */
+            val availableGifs = gifs.filter { it.aspectRatio != null }
+        }
         data class Failed(val error: ConversionError) : State
         data object Cancelled : State
     }

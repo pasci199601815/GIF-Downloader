@@ -75,9 +75,8 @@ import io.github.pasci199601815.gifdownloader.shareGifs
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import io.github.pasci199601815.gifdownloader.work.Gif
 
-/** The GIFs that were not moved or deleted. */
 fun List<Conversion>.availableGifs(): List<Gif> =
-    flatMap { (it.state as? Conversion.State.Saved)?.gifs.orEmpty() }.filter { it.aspectRatio != null }
+    flatMap { (it.state as? Conversion.State.Saved)?.availableGifs.orEmpty() }
 
 /** Replaces the top bar while the user selects conversions. */
 @OptIn(ExperimentalMaterial3Api::class)
