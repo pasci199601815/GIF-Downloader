@@ -52,25 +52,35 @@ class GifStore(private val context: Context) {
         if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth.toFloat() / bounds.outHeight else null
     }
 
-    /** Returns false when the app can still read the GIF afterwards. */
+    /** Returns false when the GIF still exists afterwards, or may do so, for example on an SD card that was taken out. */
     suspend fun delete(gif: Uri): Boolean = withContext(Dispatchers.IO) {
-        try {
+        val isDeleted = try {
             if (DocumentsContract.isDocumentUri(context, gif)) {
                 DocumentsContract.deleteDocument(resolver, gif)
             } else {
-                resolver.delete(gif, null, null)
+                resolver.delete(gif, null, null) > 0
             }
         } catch (e: IOException) {
             Log.w(TAG, "Could not delete $gif", e)
+            false
         } catch (e: IllegalArgumentException) {
-            // Thrown for a missing file in a chosen folder.
+            // Thrown for a missing file in a chosen folder, or when its SD card was taken out.
             Log.w(TAG, "Could not delete $gif", e)
+            false
         } catch (e: SecurityException) {
             Log.w(TAG, "Could not delete $gif", e)
+            false
         } catch (e: UnsupportedOperationException) {
             Log.w(TAG, "The app behind the chosen folder does not allow deleting", e)
+            false
         }
-        aspectRatio(gif) == null
+        isDeleted || (aspectRatio(gif) == null && isFolderReachable(gif))
+    }
+
+    private fun isFolderReachable(gif: Uri): Boolean {
+        if (!DocumentsContract.isTreeUri(gif)) return true
+        val folder = DocumentsContract.buildTreeDocumentUri(gif.authority, DocumentsContract.getTreeDocumentId(gif))
+        return DocumentFile.fromTreeUri(context, folder)?.exists() == true
     }
 
     private fun saveToPictures(gif: File, name: String): Uri {
