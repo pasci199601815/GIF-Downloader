@@ -180,10 +180,10 @@ test('holding a GIF selects it, and removing it from the history keeps the file'
   await app.open();
   await app.save(20);
   await app.hold('preview0');
-  await app.selected('1 selected');
+  await app.reads('selectionCount', '1 selected');
   expect(await app.topActivity()).toContain(APP);
   await app.tap('conversion');
-  await app.selected('Nothing selected');
+  await app.reads('selectionCount', 'Nothing selected');
   await app.shell('input keyevent BACK');
   await app.gone({ res: 'selectionBar' });
 
@@ -217,7 +217,7 @@ test('removing everything can delete the files too, once Undo is gone', async ({
   const removeAll = async () => {
     await app.tap('select');
     await app.tap('selectAll');
-    await app.selected('3 selected');
+    await app.reads('selectionCount', '3 selected');
     await app.tap('remove');
     await app.see({ text: 'Also delete the 4 GIFs from this phone' });
     await app.tap('deleteGifs');
@@ -226,8 +226,11 @@ test('removing everything can delete the files too, once Undo is gone', async ({
     await app.see({ text: 'No GIFs yet' });
   };
   await removeAll();
+  await app.shell('cmd window user-rotation lock 1');
+  await app.see({ res: 'settingsPane' }); // Only beside the history on a wide screen.
   await app.device.tap({ text: 'Undo' });
-  await app.see({ res: 'conversion' });
+  await app.shell('cmd window user-rotation lock 0');
+  await app.reads('status', 'This post has no GIF');
   expect(await app.savedGifs()).toHaveLength(4);
 
   await removeAll();
@@ -262,10 +265,10 @@ test('a saved GIF names the author and date, leads to the post, and says when it
     .poll(() => app.shell('dumpsys activity activities | grep act=android.intent.action.VIEW'), { timeout: 30_000 })
     .toContain('dat=https://x.com/');
 
+  await app.leave();
   await app.shell('rm /sdcard/Pictures/GIFs/jack_20.gif');
-  await app.shell(`am force-stop ${APP}`);
   await app.open();
-  await app.see({ res: 'previewHint', text: 'This GIF was moved or deleted' });
+  await app.reads('previewHint', 'This GIF was moved or deleted');
 });
 
 test('an empty link field offers Paste, and a filled one a button to clear it', async ({ app }) => {

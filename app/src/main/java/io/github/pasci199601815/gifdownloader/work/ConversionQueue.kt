@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,6 +75,9 @@ class ConversionQueue(context: Context, private val history: History) {
         val active = works.filter { !it.state.isFinished && it.id.toString() !in finished }.map(::toConversion)
         val listed = coroutineScope { entries.filter { it.removal == null }.map { async { toConversion(it) } }.awaitAll() }
         (active + listed).sortedByDescending { it.addedAt }
+    }.onStart {
+        // The user may have deleted some in the meantime.
+        aspectRatios.clear()
     }
 
     /** Keeps [settings] with the conversion. Returns false when [text] holds no link to a post. */

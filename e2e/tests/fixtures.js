@@ -100,9 +100,9 @@ class App {
     return this.device.info({ res: tag });
   }
 
-  /** Waits for the title of the selection bar. `see` can keep getting the old title when it asks right after a tap. */
-  async selected(title) {
-    await expect.poll(async () => (await this.info('selectionCount')).text, { timeout: 30_000 }).toBe(title);
+  /** Waits for the text of an element. `see` can keep getting the old text when it asks right after a change. */
+  async reads(tag, text) {
+    await expect(async () => expect((await this.info(tag)).text).toBe(text)).toPass({ timeout: 30_000 });
   }
 
   /** Asks again every few seconds, because a single long wait can miss a change that happens while it runs. */

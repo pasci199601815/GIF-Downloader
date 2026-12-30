@@ -70,7 +70,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.settings.Settings
@@ -105,27 +104,20 @@ fun AppScreen(
     val finished = conversions.orEmpty().filter { it.isFinished }
     val selected = viewModel.selection?.let { ids -> finished.filter { it.id in ids } }
     val resources = LocalResources.current
-    val remove = { removed: List<Conversion>, deleteGifs: Boolean ->
-        val ids = removed.map { it.id }.toSet()
-        viewModel.remove(ids, deleteGifs)
-        viewModel.endSelection()
-        snackbar.currentSnackbarData?.dismiss()
-        scope.launch {
-            val text = resources.removedText(removed.availableGifs().size, deleteGifs)
-            val answer = snackbar.showSnackbar(text, resources.getString(R.string.undo), true, SnackbarDuration.Long)
-            if (answer == SnackbarResult.ActionPerformed) {
-                viewModel.undoRemoval(ids)
-            } else if (viewModel.finishRemoval(ids)) {
-                snackbar.showSnackbar(resources.getString(R.string.gifs_not_deleted))
+    var hasStuckGifs by remember { mutableStateOf(false) }
+    viewModel.removal?.let { removal ->
+        LaunchedEffect(removal) {
+            val undo = resources.getString(R.string.undo)
+            when (snackbar.showSnackbar(resources.removedText(removal), undo, true, SnackbarDuration.Long)) {
+                SnackbarResult.ActionPerformed -> viewModel.undoRemoval(removal)
+                SnackbarResult.Dismissed -> scope.launch { hasStuckGifs = viewModel.finishRemoval(removal) }
             }
         }
-        Unit
     }
-    // Deletes the GIFs right away when the user leaves, for example to look for them in the gallery.
-    LifecycleStartEffect(Unit) {
-        onStopOrDispose {
-            viewModel.finishRemovals()
-            snackbar.currentSnackbarData?.takeIf { it.visuals.actionLabel != null }?.dismiss()
+    if (hasStuckGifs) {
+        LaunchedEffect(Unit) {
+            snackbar.showSnackbar(resources.getString(R.string.gifs_not_deleted))
+            hasStuckGifs = false
         }
     }
     val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert) }
@@ -159,7 +151,7 @@ fun AppScreen(
                             onSelectAll = {
                                 viewModel.select(if (selected?.size == finished.size) emptySet() else finished.map { it.id }.toSet())
                             },
-                            onRemove = { remove(selected.orEmpty(), it) },
+                            onRemove = { viewModel.remove(selected.orEmpty(), it) },
                             onClose = viewModel::endSelection,
                         )
                     } else {
@@ -317,10 +309,10 @@ private fun PageButton(page: Page, selected: Boolean?, onClick: () -> Unit) {
     }
 }
 
-private fun Resources.removedText(gifs: Int, deleted: Boolean) = when {
-    gifs == 0 -> getString(R.string.removed)
-    deleted -> getQuantityString(R.plurals.removed_with_gifs, gifs, gifs)
-    else -> getQuantityString(R.plurals.removed_gifs_kept, gifs)
+private fun Resources.removedText(removal: Removal) = when {
+    removal.gifs == 0 -> getString(R.string.removed)
+    removal.deletesGifs -> getQuantityString(R.plurals.removed_with_gifs, removal.gifs, removal.gifs)
+    else -> getQuantityString(R.plurals.removed_gifs_kept, removal.gifs)
 }
 
 @get:StringRes

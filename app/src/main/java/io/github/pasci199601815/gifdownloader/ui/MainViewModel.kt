@@ -19,6 +19,7 @@ import io.github.pasci199601815.gifdownloader.update.Version
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import io.github.pasci199601815.gifdownloader.work.Notifications
 import java.util.UUID
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +29,8 @@ import kotlinx.coroutines.launch
 /** The screens that open from the top bar. */
 enum class Page { HELP, ABOUT, SETTINGS }
 
+data class Removal(val ids: Set<UUID>, val gifs: Int, val deletesGifs: Boolean)
+
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as App
 
@@ -36,7 +39,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Null until they are loaded. */
     val conversions: StateFlow<List<Conversion>?> =
-        app.queue.conversions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        app.queue.conversions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     var link by mutableStateOf("")
         private set
@@ -45,6 +48,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The conversions chosen in the history, or null while the user is not selecting. */
     var selection by mutableStateOf<Set<UUID>?>(null)
+        private set
+
+    /** The last removal, while the user can undo it. */
+    var removal by mutableStateOf<Removal?>(null)
         private set
 
     /** Null on the main screen. */
@@ -110,14 +117,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         selection = null
     }
 
-    fun remove(ids: Set<UUID>, deleteGifs: Boolean) = app.applicationScope.launch { app.queue.remove(ids, deleteGifs) }
+    fun remove(conversions: List<Conversion>, deleteGifs: Boolean) {
+        val ids = conversions.map { it.id }.toSet()
+        // Only the last removal can be undone.
+        finishRemovals()
+        inOrder { app.queue.remove(ids, deleteGifs) }
+        removal = Removal(ids, conversions.availableGifs().size, deleteGifs)
+        endSelection()
+    }
 
-    fun undoRemoval(ids: Set<UUID>) = app.applicationScope.launch { app.queue.undoRemoval(ids) }
+    fun undoRemoval(undone: Removal) {
+        inOrder { app.queue.undoRemoval(undone.ids) }
+        if (removal == undone) removal = null
+    }
 
-    /** Finishes even when the screen closes. Returns whether some GIFs could not be deleted. */
-    suspend fun finishRemoval(ids: Set<UUID>): Boolean = app.applicationScope.async { app.queue.finishRemovals(ids) }.await()
+    /** Returns whether some GIFs could not be deleted. */
+    suspend fun finishRemoval(finished: Removal): Boolean {
+        val isStuck = inOrder { app.queue.finishRemovals(finished.ids) }
+        if (removal == finished) removal = null
+        return isStuck.await()
+    }
 
-    fun finishRemovals() = app.applicationScope.launch { app.queue.finishRemovals() }
+    fun finishRemovals() {
+        inOrder { app.queue.finishRemovals() }
+        removal = null
+    }
+
+    /** Finishes even when the screen closes. Starts right away, so that leaving the app cannot overtake a tap on "Undo". */
+    private fun <T> inOrder(change: suspend () -> T) =
+        app.applicationScope.async(start = CoroutineStart.UNDISPATCHED) { change() }
 
     val update: StateFlow<UpdateState> = app.updater.state
 

@@ -42,7 +42,7 @@ sealed interface Preview {
 @Composable
 fun loadPreview(gif: Gif): Preview {
     val resolver = LocalContext.current.contentResolver
-    val preview by produceState(if (gif.aspectRatio == null) Preview.Gone else Preview.Loading, gif.uri) {
+    val preview by produceState(if (gif.aspectRatio == null) Preview.Gone else Preview.Loading, gif) {
         value = withContext(Dispatchers.IO) {
             try {
                 Preview.Ready(ImageDecoder.decodeDrawable(ImageDecoder.createSource(resolver, gif.uri)))

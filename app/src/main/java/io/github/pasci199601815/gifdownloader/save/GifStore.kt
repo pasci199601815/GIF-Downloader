@@ -67,6 +67,8 @@ class GifStore(private val context: Context) {
             Log.w(TAG, "Could not delete $gif", e)
         } catch (e: SecurityException) {
             Log.w(TAG, "Could not delete $gif", e)
+        } catch (e: UnsupportedOperationException) {
+            Log.w(TAG, "The app behind the chosen folder does not allow deleting", e)
         }
         aspectRatio(gif) == null
     }

@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         (application as App).isMainScreenVisible = false
+        // Deletes the GIFs right away when the user leaves, for example to look for them in the gallery.
+        if (!isChangingConfigurations) viewModel.finishRemovals()
         super.onStop()
     }
 
