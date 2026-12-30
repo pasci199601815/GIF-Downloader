@@ -5,12 +5,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
 import androidx.work.CoroutineWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.work.Conversion.State
+import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -26,7 +29,8 @@ class ConversionQueueTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private var succeeds = CompletableDeferred(true)
     private var output = workDataOf()
-    private val queue by lazy { ConversionQueue(context) }
+    private val history = History(context)
+    private val queue by lazy { ConversionQueue(context, history) }
 
     @Before
     fun start() {
@@ -89,11 +93,61 @@ class ConversionQueueTest {
     }
 
     @Test
+    fun `moves finished work out of WorkManager, which would forget it`() = runTest {
+        output = workDataOf(ConvertWorker.GIFS to arrayOf(GIF), ConvertWorker.AUTHOR to "jack", ConvertWorker.POSTED_AT to 5L)
+        queue.add(LINK, Settings())
+        await { it.singleOrNull()?.state is State.Saved }
+
+        val works = WorkManager.getInstance(context).getWorkInfosByTagFlow(ConvertWorker.TAG)
+        assertEquals(emptyList<WorkInfo>(), works.first { it.isEmpty() })
+        assertEquals(HistoryEntry.Result.Saved(listOf(GIF), "jack", 5), history.entries.first().single().result)
+    }
+
+    @Test
+    fun `keeps a cancelled entry`() = runTest {
+        succeeds = CompletableDeferred()
+        queue.add(LINK, Settings())
+        queue.cancel(await { it.size == 1 }.single().id)
+
+        await { it.singleOrNull()?.state is State.Cancelled }
+    }
+
+    @Test
+    fun `brings a removed entry back until the removal is finished`() = runTest {
+        queue.add(LINK, Settings())
+        val saved = await { it.singleOrNull()?.state is State.Saved }.single()
+
+        queue.remove(setOf(saved.id), deleteGifs = true)
+        await { it.isEmpty() }
+        queue.undoRemoval(setOf(saved.id))
+        assertEquals(saved, await { it.isNotEmpty() }.single())
+
+        queue.remove(setOf(saved.id), deleteGifs = false)
+        assertFalse(queue.finishRemovals(setOf(saved.id)))
+        queue.undoRemoval(setOf(saved.id))
+        assertEquals(emptyList<HistoryEntry>(), history.entries.first())
+    }
+
+    @Test
+    fun `finishes a removal that was interrupted`() = runTest {
+        history.put(entry("https://x.com/i/status/1").copy(removal = HistoryEntry.Removal.WITH_GIFS))
+        history.put(entry("https://x.com/i/status/2"))
+        queue.finishRemovals()
+
+        assertEquals(listOf("https://x.com/i/status/2"), await { it.isNotEmpty() }.map { it.link })
+        assertEquals(1, history.entries.first().size)
+    }
+
+    private fun entry(link: String) =
+        HistoryEntry(UUID.randomUUID().toString(), link, addedAt = 0, HistoryEntry.Result.Saved(listOf(GIF), null, null))
+
+    @Test
     fun `rejects text without a post`() = assertFalse(queue.add("https://example.com", Settings()))
 
     private suspend fun await(condition: (List<Conversion>) -> Boolean) = queue.conversions.first(condition)
 
     private companion object {
+        const val GIF = "content://media/external/images/media/1"
         const val LINK = "https://x.com/jack/status/20"
     }
 }

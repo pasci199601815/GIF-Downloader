@@ -1,5 +1,6 @@
 package io.github.pasci199601815.gifdownloader.ui
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.StringRes
@@ -40,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
@@ -59,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -67,6 +70,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.settings.Settings
@@ -98,16 +102,33 @@ fun AppScreen(
             viewModel.forgetFinishedUpdate()
         }
     }
-    val cleared = stringResource(
-        if (conversions.orEmpty().any { it.state is Conversion.State.Saved }) R.string.list_cleared_gifs_kept else R.string.list_cleared,
-    )
-    val clear = {
-        viewModel.clearFinished()
+    val finished = conversions.orEmpty().filter { it.isFinished }
+    val selected = viewModel.selection?.let { ids -> finished.filter { it.id in ids } }
+    val resources = LocalResources.current
+    val remove = { removed: List<Conversion>, deleteGifs: Boolean ->
+        val ids = removed.map { it.id }.toSet()
+        viewModel.remove(ids, deleteGifs)
+        viewModel.endSelection()
         snackbar.currentSnackbarData?.dismiss()
-        scope.launch { snackbar.showSnackbar(cleared) }
+        scope.launch {
+            val text = resources.removedText(removed.availableGifs().size, deleteGifs)
+            val answer = snackbar.showSnackbar(text, resources.getString(R.string.undo), true, SnackbarDuration.Long)
+            if (answer == SnackbarResult.ActionPerformed) {
+                viewModel.undoRemoval(ids)
+            } else if (viewModel.finishRemoval(ids)) {
+                snackbar.showSnackbar(resources.getString(R.string.gifs_not_deleted))
+            }
+        }
         Unit
     }
-    val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert, clear) }
+    // Deletes the GIFs right away when the user leaves, for example to look for them in the gallery.
+    LifecycleStartEffect(Unit) {
+        onStopOrDispose {
+            viewModel.finishRemovals()
+            snackbar.currentSnackbarData?.takeIf { it.visuals.actionLabel != null }?.dismiss()
+        }
+    }
+    val home = @Composable { HomePane(viewModel, conversions, homeList, onConvert) }
     val content = @Composable { page: Page ->
         val scroll = rememberScrollState()
         DisposableEffect(scroll) {
@@ -130,52 +151,24 @@ fun AppScreen(
         Scaffold(
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                TopAppBar(
-                    modifier = if (isScrolled) {
-                        Modifier.clickable(
-                            interactionSource = null,
-                            indication = null,
-                            onClickLabel = stringResource(R.string.scroll_to_top),
-                        ) {
+                AnimatedContent(selected != null && fullPage == null, transitionSpec = barChange(), label = "bar") { isSelecting ->
+                    if (isSelecting) {
+                        SelectionBar(
+                            selected.orEmpty(),
+                            allSelected = selected?.size == finished.size,
+                            onSelectAll = {
+                                viewModel.select(if (selected?.size == finished.size) emptySet() else finished.map { it.id }.toSet())
+                            },
+                            onRemove = { remove(selected.orEmpty(), it) },
+                            onClose = viewModel::endSelection,
+                        )
+                    } else {
+                        MainBar(viewModel, wide, isScrolled) {
                             scope.launch { homeList.takeIf { it in visibleScrolls }?.animateScrollToItem(0) }
                             scope.launch { pageScroll?.takeIf { it in visibleScrolls }?.animateScrollTo(0) }
                         }
-                    } else {
-                        Modifier
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.run { if (isScrolled) surfaceContainer else surface },
-                    ),
-                    title = {
-                        AnimatedContent(fullPage, transitionSpec = textChange(), label = "title") {
-                            Text(
-                                stringResource(it?.title ?: R.string.app_name),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        AnimatedVisibility(fullPage != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                            IconButton(onClick = viewModel::closePage, Modifier.testTag("back")) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                            }
-                        }
-                    },
-                    actions = {
-                        AnimatedVisibility(fullPage == null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                            Row {
-                                Page.entries.forEach { page ->
-                                    PageButton(
-                                        page,
-                                        selected = if (wide) page == (viewModel.page ?: Page.SETTINGS) else null,
-                                        onClick = { viewModel.openPage(page) },
-                                    )
-                                }
-                            }
-                        }
-                    },
-                )
+                    }
+                }
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
@@ -186,12 +179,63 @@ fun AppScreen(
                 } else {
                     OneAtATime(viewModel.page, viewModel::closePage, home, content)
                 }
+                BackHandler(selected != null && fullPage == null, viewModel::endSelection)
             }
         }
         (update as? UpdateState.Available)?.let { available ->
             UpdateSheet(available, onInstallUpdate, onDismiss = viewModel::dismissUpdate)
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainBar(viewModel: MainViewModel, wide: Boolean, isScrolled: Boolean, onScrollToTop: () -> Unit) {
+    val fullPage = viewModel.page.takeUnless { wide }
+    TopAppBar(
+        modifier = if (isScrolled) {
+            Modifier.clickable(
+                interactionSource = null,
+                indication = null,
+                onClickLabel = stringResource(R.string.scroll_to_top),
+                onClick = onScrollToTop,
+            )
+        } else {
+            Modifier
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.run { if (isScrolled) surfaceContainer else surface },
+        ),
+        title = {
+            AnimatedContent(fullPage, transitionSpec = textChange(), label = "title") {
+                Text(
+                    stringResource(it?.title ?: R.string.app_name),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        navigationIcon = {
+            AnimatedVisibility(fullPage != null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                IconButton(onClick = viewModel::closePage, Modifier.testTag("back")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                }
+            }
+        },
+        actions = {
+            AnimatedVisibility(fullPage == null, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+                Row {
+                    Page.entries.forEach { page ->
+                        PageButton(
+                            page,
+                            selected = if (wide) page == (viewModel.page ?: Page.SETTINGS) else null,
+                            onClick = { viewModel.openPage(page) },
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -271,6 +315,12 @@ private fun PageButton(page: Page, selected: Boolean?, onClick: () -> Unit) {
             )
         }
     }
+}
+
+private fun Resources.removedText(gifs: Int, deleted: Boolean) = when {
+    gifs == 0 -> getString(R.string.removed)
+    deleted -> getQuantityString(R.plurals.removed_with_gifs, gifs, gifs)
+    else -> getQuantityString(R.plurals.removed_gifs_kept, gifs)
 }
 
 @get:StringRes

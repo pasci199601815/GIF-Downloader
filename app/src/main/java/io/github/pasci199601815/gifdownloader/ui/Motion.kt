@@ -83,6 +83,13 @@ fun <S> textChange(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
     }
 }
 
+/** Fades between two top bars of the same size. */
+@Composable
+fun <S> barChange(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
+    val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    return { fadeIn(fade) togetherWith fadeOut(fade) }
+}
+
 @Composable
 fun <S> contentChange(): AnimatedContentTransitionScope<S>.() -> ContentTransform {
     val scale = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()

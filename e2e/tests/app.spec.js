@@ -61,6 +61,21 @@ test('the notification shows the first GIF of the post', async ({ app }) => {
   expect(await app.shell(`content query --uri ${picture} --projection _display_name`)).toContain('jack_40_1.gif');
 });
 
+test('a GIF can be shared and opened from its notification', async ({ app }) => {
+  await app.stopAsking();
+  for (const [button, intent] of [['Share', 'CHOOSER'], ['Open', 'VIEW']]) {
+    await app.share('https://x.com/jack/status/20');
+    await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('GIF saved');
+    await app.shell('cmd statusbar expand-notifications');
+    await app.device.tap({ text: button });
+    await expect
+      .poll(() => app.shell('dumpsys activity activities | grep topResumed -A40 | grep act='), { timeout: 30_000 })
+      .toContain(`act=android.intent.action.${intent}`);
+    await app.shell('cmd statusbar collapse');
+    await app.shell('input keyevent HOME');
+  }
+});
+
 test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
   await app.stopAsking();
   await app.share('Look at this https://goyimx.com/jack/status/20?s=46');
@@ -152,22 +167,87 @@ test('a post with several GIFs shows each of them, and a tap opens the right one
     .toContain(`/images/media/${id} typ=image/gif`);
 });
 
-test('a tap on the top bar leads back to the top, and clearing the list keeps the GIFs', async ({ app }) => {
+test('a tap on the top bar leads back to the top', async ({ app }) => {
   await app.open();
-  for (let count = 1; count <= 3; count++) {
-    await app.fill('link', 'https://x.com/jack/status/20');
-    await app.tap('convert');
-    await expect.poll(async () => (await app.savedGifs()).length, { timeout: 60_000 }).toBe(count);
-  }
+  for (let count = 1; count <= 3; count++) await app.save(20);
   await app.shell('input swipe 540 1800 540 600 150');
   await app.gone({ res: 'link' });
   await app.device.tap({ text: 'GIF Downloader' });
   await app.see({ res: 'link' });
+});
 
-  await app.tap('clear');
-  await app.see({ text: 'List cleared. Your GIFs are still saved.' });
+test('holding a GIF selects it, and removing it from the history keeps the file', async ({ app }) => {
+  await app.open();
+  await app.save(20);
+  await app.hold('preview0');
+  await app.selected('1 selected');
+  expect(await app.topActivity()).toContain(APP);
+  await app.tap('conversion');
+  await app.selected('Nothing selected');
+  await app.shell('input keyevent BACK');
+  await app.gone({ res: 'selectionBar' });
+
+  await app.hold('preview0');
+  await app.tap('remove');
+  await app.see({ res: 'deleteGifs', checked: false });
+  await app.tap('confirmRemove');
+  await app.see({ text: 'Removed. The GIF is still saved.' });
   await app.see({ text: 'No GIFs yet' });
-  expect(await app.savedGifs()).toHaveLength(3);
+  await app.device.tap({ text: 'Undo' });
+  await app.see({ res: 'preview0' });
+
+  await app.hold('preview0');
+  await app.tap('remove');
+  await app.tap('confirmRemove');
+  await app.see({ text: 'No GIFs yet' });
+  await app.shell(`am force-stop ${APP}`);
+  await app.open();
+  await app.see({ text: 'No GIFs yet' });
+  expect(await app.savedGifs()).toHaveLength(1);
+});
+
+test('removing everything can delete the files too, once Undo is gone', async ({ app }) => {
+  await app.open();
+  await app.save(40);
+  await app.save(20);
+  await app.fill('link', 'https://x.com/jack/status/30');
+  await app.tap('convert');
+  await app.see({ res: 'status', text: 'This post has no GIF' });
+
+  const removeAll = async () => {
+    await app.tap('select');
+    await app.tap('selectAll');
+    await app.selected('3 selected');
+    await app.tap('remove');
+    await app.see({ text: 'Also delete the 4 GIFs from this phone' });
+    await app.tap('deleteGifs');
+    await app.see({ res: 'deleteGifs', checked: true });
+    await app.tap('confirmRemove');
+    await app.see({ text: 'No GIFs yet' });
+  };
+  await removeAll();
+  await app.device.tap({ text: 'Undo' });
+  await app.see({ res: 'conversion' });
+  expect(await app.savedGifs()).toHaveLength(4);
+
+  await removeAll();
+  expect(await app.savedGifs()).toHaveLength(4);
+  await app.shell('input keyevent HOME');
+  await expect.poll(() => app.savedGifs()).toHaveLength(0);
+  await app.open();
+  await app.see({ text: 'No GIFs yet' });
+});
+
+test('the selection can be shared', async ({ app }) => {
+  await app.open();
+  await app.save(20);
+  await app.save(40);
+  await app.tap('select');
+  await app.tap('selectAll');
+  await app.tap('shareSelected');
+  await expect
+    .poll(() => app.shell('dumpsys activity activities | grep -A3 act=android.intent.action.CHOOSER'))
+    .toContain('4 items');
 });
 
 test('a saved GIF names the author and date, leads to the post, and says when it was deleted', async ({ app }) => {
@@ -255,6 +335,32 @@ test('GIFs go to the folder chosen in the system picker', async ({ app }) => {
   await app.see({ res: 'status', text: 'GIF saved' }, 60_000);
   expect(await app.savedGifs('Documents')).toHaveLength(1);
   expect(await app.savedGifs()).toHaveLength(0);
+
+  await app.hold('preview0');
+  await app.tap('remove');
+  await app.tap('deleteGifs');
+  await app.tap('confirmRemove');
+  await expect.poll(() => app.savedGifs('Documents'), { timeout: 30_000 }).toHaveLength(0);
+  await app.see({ text: 'No GIFs yet' });
+});
+
+test('the app still opens when a GIF was deleted from the chosen folder', async ({ app }) => {
+  await app.open();
+  await app.tap('settings');
+  await app.tap('chooseFolder');
+  await app.device.tap({ text: 'Documents' });
+  await app.device.tap({ text: 'USE THIS FOLDER' });
+  await app.device.tap({ text: 'ALLOW' });
+  await app.see({ res: 'folder', text: 'Documents' });
+  await app.tap('back');
+  await app.fill('link', 'https://x.com/jack/status/20');
+  await app.tap('convert');
+  await app.see({ res: 'preview0' }, 60_000);
+
+  await app.shell('rm /sdcard/Documents/jack_20.gif');
+  await app.shell(`am force-stop ${APP}`);
+  await app.open();
+  await app.see({ res: 'previewHint', text: 'This GIF was moved or deleted' });
 });
 
 test('the how-to explains the steps, and back returns to the main screen', async ({ app }) => {

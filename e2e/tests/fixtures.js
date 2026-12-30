@@ -76,12 +76,33 @@ class App {
     return this.device.tap({ res: tag });
   }
 
+  /** Playwright's own long tap is too short. */
+  async hold(tag) {
+    const { x, y, width, height } = (await this.info(tag)).bounds;
+    const point = `${Math.round(x + width / 2)} ${Math.round(y + height / 2)}`;
+    await this.shell(`input swipe ${point} ${point} 1000`);
+  }
+
   fill(tag, text) {
     return this.device.fill({ res: tag, clazz: 'android.widget.EditText' }, text);
   }
 
+  /** Saves a post through the link field and waits for its GIFs. */
+  async save(post) {
+    const before = (await this.savedGifs()).length;
+    await this.fill('link', `https://x.com/jack/status/${post}`);
+    await this.tap('convert');
+    const count = post === 40 ? 3 : 1;
+    await expect.poll(async () => (await this.savedGifs()).length, { timeout: 60_000 }).toBe(before + count);
+  }
+
   info(tag) {
     return this.device.info({ res: tag });
+  }
+
+  /** Waits for the title of the selection bar. `see` can keep getting the old title when it asks right after a tap. */
+  async selected(title) {
+    await expect.poll(async () => (await this.info('selectionCount')).text, { timeout: 30_000 }).toBe(title);
   }
 
   /** Asks again every few seconds, because a single long wait can miss a change that happens while it runs. */

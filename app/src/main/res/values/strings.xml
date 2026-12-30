@@ -10,11 +10,37 @@
     <string name="convert">Save as GIF</string>
     <string name="empty_title">No GIFs yet</string>
     <string name="empty_text">In X, tap Share on a post with a GIF and choose “Save as GIF”. You can also paste a link above.</string>
-    <string name="recent">Recent</string>
+    <string name="history">History</string>
     <string name="scroll_to_top">Scroll to the top</string>
-    <string name="clear_list">Clear list</string>
-    <string name="list_cleared">List cleared</string>
-    <string name="list_cleared_gifs_kept">List cleared. Your GIFs are still saved.</string>
+    <string name="select">Select</string>
+    <string name="selection_none">Nothing selected</string>
+    <plurals name="selection_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="selection_all">Select all</string>
+    <string name="selection_clear">Select none</string>
+    <string name="selection_end">Stop selecting</string>
+    <string name="remove">Remove</string>
+    <plurals name="remove_title">
+        <item quantity="one">Remove this entry from the history?</item>
+        <item quantity="other">Remove %d entries from the history?</item>
+    </plurals>
+    <plurals name="remove_gifs">
+        <item quantity="one">Also delete the GIF from this phone</item>
+        <item quantity="other">Also delete the %d GIFs from this phone</item>
+    </plurals>
+    <string name="removed">Removed from the history</string>
+    <plurals name="removed_gifs_kept">
+        <item quantity="one">Removed. The GIF is still saved.</item>
+        <item quantity="other">Removed. The GIFs are still saved.</item>
+    </plurals>
+    <plurals name="removed_with_gifs">
+        <item quantity="one">Removed and GIF deleted</item>
+        <item quantity="other">Removed and %d GIFs deleted</item>
+    </plurals>
+    <string name="undo">Undo</string>
+    <string name="gifs_not_deleted">Some GIFs could not be deleted</string>
     <string name="retry">Try again</string>
     <string name="share">Share</string>
     <string name="open">Open</string>
@@ -31,6 +57,7 @@
         <item quantity="one">Tap the GIF to open it</item>
         <item quantity="other">Tap a GIF to open it</item>
     </plurals>
+    <string name="select_hint">Tap to select</string>
     <string name="open_post">Open the post on X</string>
     <string name="source_author">\@%s</string>
     <string name="source_author_date">\@%1$s · %2$s</string>
@@ -89,6 +116,8 @@
     <string name="help_folder_text">In Pictures/GIFs, unless you choose another folder in Settings.</string>
     <string name="help_ask">Save with one tap</string>
     <string name="help_ask_text">Turn off “Ask before saving” in Settings to save shared posts right away.</string>
+    <string name="help_remove">Tidy up the history</string>
+    <string name="help_remove_text">Hold an entry under “History”, or tap “Select”, to share or remove one or more. Your GIFs stay on this phone unless you choose to delete them too.</string>
     <string name="help_limits">What can\'t be saved</string>
     <string name="help_limits_text">Normal videos, photos, and posts that are private or deleted.</string>
     <string name="version">Version %1$s</string>

@@ -9,6 +9,7 @@ import io.github.pasci199601815.gifdownloader.settings.SettingsRepository
 import io.github.pasci199601815.gifdownloader.update.UpdateApi
 import io.github.pasci199601815.gifdownloader.update.Updater
 import io.github.pasci199601815.gifdownloader.work.ConversionQueue
+import io.github.pasci199601815.gifdownloader.work.History
 import io.github.pasci199601815.gifdownloader.work.Notifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,8 @@ class App : Application() {
     /** For work that has to finish even when the screen that started it closes. */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings by lazy { SettingsRepository(this) }
-    val queue by lazy { ConversionQueue(this) }
+    val history by lazy { History(this) }
+    val queue by lazy { ConversionQueue(this, history) }
     val shareLimit = ShareLimit(SystemClock::elapsedRealtime)
 
     /** The main screen shows results itself; the share sheet does not, so it needs a notification. */

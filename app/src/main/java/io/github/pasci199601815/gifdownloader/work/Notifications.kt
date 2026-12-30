@@ -23,6 +23,8 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.MainActivity
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.Stage
+import io.github.pasci199601815.gifdownloader.openGif
+import io.github.pasci199601815.gifdownloader.shareGifs
 import java.io.IOException
 import java.util.UUID
 
@@ -71,8 +73,19 @@ class Notifications(private val context: Context) {
     /** Shows the first of the [gifs]. A notification has room for only one picture. */
     fun showSaved(workId: UUID, gifs: List<Uri>) {
         val text = context.resources.getQuantityString(R.plurals.status_saved, gifs.size, gifs.size)
-        show(workId.toString(), RESULTS, text) { showPicture(gifs.first()) }
+        show(workId.toString(), RESULTS, text) {
+            showPicture(gifs.first())
+            addAction(0, context.getString(R.string.share), activity(workId.hashCode(), shareGifs(gifs)))
+            // With several GIFs, a tap on the notification leads to all of them.
+            if (gifs.size == 1) addAction(0, context.getString(R.string.open), activity(workId.hashCode(), openGif(gifs.first())))
+        }
     }
+
+    /** Only differs from earlier ones by [requestCode] and the action of the [intent]. */
+    private fun activity(requestCode: Int, intent: Intent) =
+        PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    fun hideResult(workId: UUID) = manager.cancel(workId.toString(), 0)
 
     fun showFailed(workId: UUID, error: ConversionError) = show(workId.toString(), RESULTS, context.getString(error.message))
 

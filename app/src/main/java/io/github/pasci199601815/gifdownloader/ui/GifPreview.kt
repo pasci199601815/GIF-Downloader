@@ -50,6 +50,9 @@ fun loadPreview(gif: Gif): Preview {
                 Preview.Gone
             } catch (_: SecurityException) {
                 Preview.Gone
+            } catch (_: IllegalArgumentException) {
+                // Thrown for a missing file in a chosen folder.
+                Preview.Gone
             }
         }
     }
@@ -58,7 +61,7 @@ fun loadPreview(gif: Gif): Preview {
 
 /** Plays the saved GIF. Has its final size from the start, so that the list does not move while the GIF loads. */
 @Composable
-fun GifPreview(gif: Gif, preview: Preview, tag: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun GifPreview(gif: Gif, preview: Preview, tag: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
     val drawable = (preview as? Preview.Ready)?.gif
     val aspectRatio = drawable?.run { intrinsicWidth.toFloat() / intrinsicHeight } ?: gif.aspectRatio
     // The box passes no minimum width on, so a tall GIF gets narrower instead of growing past the height limit.
@@ -70,7 +73,9 @@ fun GifPreview(gif: Gif, preview: Preview, tag: String, onOpen: () -> Unit, modi
                     .aspectRatio(aspectRatio)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(onClickLabel = stringResource(R.string.open), onClick = onOpen)
+                    .then(
+                        if (onOpen == null) Modifier else Modifier.clickable(onClickLabel = stringResource(R.string.open), onClick = onOpen),
+                    )
                     .testTag(tag),
             ) {
                 AnimatedVisibility(drawable != null, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())) {

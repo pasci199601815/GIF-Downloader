@@ -19,6 +19,7 @@ import io.github.pasci199601815.gifdownloader.update.Version
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import io.github.pasci199601815.gifdownloader.work.Notifications
 import java.util.UUID
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -42,6 +43,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var isBadLink by mutableStateOf(false)
         private set
 
+    /** The conversions chosen in the history, or null while the user is not selecting. */
+    var selection by mutableStateOf<Set<UUID>?>(null)
+        private set
+
     /** Null on the main screen. */
     var page by mutableStateOf<Page?>(null)
         private set
@@ -52,6 +57,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         save { app.updater.restore() }
+        // Android may have ended the app before it could finish them.
+        finishRemovals()
     }
 
     fun editLink(text: String) {
@@ -63,6 +70,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         link = text
         checkLink()
         page = null
+        endSelection()
     }
 
     fun checkLink() {
@@ -86,7 +94,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancel(id: UUID) = app.queue.cancel(id)
 
-    fun clearFinished() = app.queue.clearFinished()
+    fun startSelection(id: UUID? = null) {
+        selection = setOfNotNull(id)
+    }
+
+    fun toggleSelected(id: UUID) {
+        selection = selection?.let { if (id in it) it - id else it + id }
+    }
+
+    fun select(ids: Set<UUID>) {
+        selection = ids
+    }
+
+    fun endSelection() {
+        selection = null
+    }
+
+    fun remove(ids: Set<UUID>, deleteGifs: Boolean) = app.applicationScope.launch { app.queue.remove(ids, deleteGifs) }
+
+    fun undoRemoval(ids: Set<UUID>) = app.applicationScope.launch { app.queue.undoRemoval(ids) }
+
+    /** Finishes even when the screen closes. Returns whether some GIFs could not be deleted. */
+    suspend fun finishRemoval(ids: Set<UUID>): Boolean = app.applicationScope.async { app.queue.finishRemovals(ids) }.await()
+
+    fun finishRemovals() = app.applicationScope.launch { app.queue.finishRemovals() }
 
     val update: StateFlow<UpdateState> = app.updater.state
 

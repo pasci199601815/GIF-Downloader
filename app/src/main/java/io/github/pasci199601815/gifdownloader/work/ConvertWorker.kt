@@ -5,6 +5,7 @@ import android.content.pm.ServiceInfo
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import io.github.pasci199601815.gifdownloader.App
@@ -27,6 +28,7 @@ class ConvertWorker(
     params: WorkerParameters,
     private val pipeline: GifPipeline,
     private val settings: SettingsRepository,
+    private val history: History,
 ) : CoroutineWorker(context, params) {
     @Suppress("unused") // Created by WorkManager.
     constructor(context: Context, params: WorkerParameters) : this(
@@ -34,25 +36,28 @@ class ConvertWorker(
         params,
         (context.applicationContext as App).pipeline,
         (context.applicationContext as App).settings,
+        (context.applicationContext as App).history,
     )
 
     private val notifications = Notifications(context)
 
     override suspend fun doWork(): Result = try {
         val post = convert(inputData.getString(LINK).orEmpty())
-        notifications.showSaved(id, post.gifs)
-        Result.success(
-            workDataOf(
-                GIFS to post.gifs.map { it.toString() }.toTypedArray(),
-                LINK to PostLink.toPost(post.id),
-                AUTHOR to post.author,
-                POSTED_AT to post.postedAt?.toEpochMilli(),
-            ),
+        val output = workDataOf(
+            GIFS to post.gifs.map { it.toString() }.toTypedArray(),
+            LINK to PostLink.toPost(post.id),
+            AUTHOR to post.author,
+            POSTED_AT to post.postedAt?.toEpochMilli(),
         )
+        history.put(HistoryEntry(id, tags, WorkInfo.State.SUCCEEDED, output))
+        notifications.showSaved(id, post.gifs)
+        Result.success(output)
     } catch (e: ConversionException) {
         Log.w(TAG, "Conversion failed", e)
+        val output = workDataOf(ERROR to e.error.name)
+        history.put(HistoryEntry(id, tags, WorkInfo.State.FAILED, output))
         notifications.showFailed(id, e.error)
-        Result.failure(workDataOf(ERROR to e.error.name))
+        Result.failure(output)
     }
 
     override suspend fun getForegroundInfo() = foregroundInfo(Stage.LOOKUP, null)
