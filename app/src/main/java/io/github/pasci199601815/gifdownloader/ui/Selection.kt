@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -68,6 +69,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.shareGifs
 import io.github.pasci199601815.gifdownloader.work.Conversion
@@ -106,6 +108,7 @@ fun SelectionBar(
                     pluralStringResource(R.plurals.selection_count, selected.size, selected.size)
                 },
                 Modifier.testTag("selectionCount").semantics { liveRegion = LiveRegionMode.Polite },
+                autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = MaterialTheme.typography.titleLarge.fontSize),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
