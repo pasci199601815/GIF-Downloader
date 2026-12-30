@@ -2,6 +2,10 @@
 
 The app shows the section of the newest version when it offers an update, and all sections under **i (About) → What's new**. It shows them as plain text.
 
+## 2.3.0
+
+- The notification shows the saved GIF. It plays on Android 14 and newer, and is a still image on older versions
+
 ## 2.2.6
 
 - Tap the top bar to get back to the top

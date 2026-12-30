@@ -53,6 +53,14 @@ test('"Don\'t ask again" also counts when the sheet is closed without saving', a
   expect(await app.topActivity()).not.toContain(APP);
 });
 
+test('the notification shows the first GIF of the post', async ({ app }) => {
+  await app.stopAsking();
+  await app.share('https://x.com/jack/status/40');
+  await expect.poll(() => app.notifications(), { timeout: 60_000 }).toContain('3 GIFs saved');
+  const picture = await app.notificationPicture();
+  expect(await app.shell(`content query --uri ${picture} --projection _display_name`)).toContain('jack_40_1.gif');
+});
+
 test('a link shared from a mirror site is saved as a GIF', async ({ app }) => {
   await app.stopAsking();
   await app.share('Look at this https://goyimx.com/jack/status/20?s=46');

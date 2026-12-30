@@ -142,6 +142,13 @@ class App {
       .map((record) => /android\.title=\w+ \((.*)\)/.exec(record)?.[1]);
   }
 
+  /** The address of the GIF in the app's notification, from Android 12 on. */
+  async notificationPicture() {
+    const dump = await this.shell("dumpsys notification --noredact | grep -E 'NotificationRecord\\(|android.pictureIcon='");
+    const record = dump.split('NotificationRecord(').find((text) => text.includes(`pkg=${APP} `));
+    return /android\.pictureIcon=.*uri=(content:[^)\s]+)/.exec(record)?.[1];
+  }
+
   async topActivity() {
     return this.shell('dumpsys activity activities | grep topResumedActivity');
   }

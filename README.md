@@ -9,7 +9,7 @@ X (Twitter) stores GIFs as MP4 videos. This Android app turns them back into rea
 
 A sheet on top of X shows the link and lets you change the quality, frame rate and folder before you save. Tick **Don't ask again** to save shared posts right away; **Settings → Ask before saving** turns the sheet back on.
 
-The conversion runs in the background and a notification tells you when the GIF is saved. If notifications are off, the app opens instead.
+The conversion runs in the background and a notification shows the GIF once it is saved: playing on Android 14 and newer, as a still image before. For a post with several GIFs, it shows the first one. If notifications are off, the app opens instead.
 
 Links from x.com, twitter.com, t.co and mirrors such as fxtwitter.com, vxtwitter.com work. Any other site works too if its links contain `/status/<id>`.
 

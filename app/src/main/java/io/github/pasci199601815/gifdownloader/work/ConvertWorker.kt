@@ -40,7 +40,7 @@ class ConvertWorker(
 
     override suspend fun doWork(): Result = try {
         val post = convert(inputData.getString(LINK).orEmpty())
-        notifications.showSaved(id, post.gifs.size)
+        notifications.showSaved(id, post.gifs)
         Result.success(
             workDataOf(
                 GIFS to post.gifs.map { it.toString() }.toTypedArray(),

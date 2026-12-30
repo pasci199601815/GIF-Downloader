@@ -6,7 +6,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -18,6 +23,7 @@ import io.github.pasci199601815.gifdownloader.ConversionError
 import io.github.pasci199601815.gifdownloader.MainActivity
 import io.github.pasci199601815.gifdownloader.R
 import io.github.pasci199601815.gifdownloader.Stage
+import java.io.IOException
 import java.util.UUID
 
 @get:StringRes
@@ -62,8 +68,11 @@ class Notifications(private val context: Context) {
             )
             .build()
 
-    fun showSaved(workId: UUID, count: Int) =
-        show(workId.toString(), RESULTS, context.resources.getQuantityString(R.plurals.status_saved, count, count))
+    /** Shows the first of the [gifs]. A notification has room for only one picture. */
+    fun showSaved(workId: UUID, gifs: List<Uri>) {
+        val text = context.resources.getQuantityString(R.plurals.status_saved, gifs.size, gifs.size)
+        show(workId.toString(), RESULTS, text) { showPicture(gifs.first()) }
+    }
 
     fun showFailed(workId: UUID, error: ConversionError) = show(workId.toString(), RESULTS, context.getString(error.message))
 
@@ -74,12 +83,36 @@ class Notifications(private val context: Context) {
     fun canShowResults() = manager.areNotificationsEnabled() &&
         manager.getNotificationChannelCompat(RESULTS)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
 
-    private fun show(tag: String, channel: String, text: String) {
+    private fun NotificationCompat.Builder.showPicture(gif: Uri) {
+        val style = NotificationCompat.BigPictureStyle()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Plays from Android 14 on, and is a still picture before.
+            style.bigPicture(Icon.createWithContentUri(gif))
+                .showBigPictureWhenCollapsed(true)
+                .setContentDescription(context.getString(R.string.gif_preview))
+        } else {
+            val picture = firstFrame(gif) ?: return
+            setLargeIcon(picture)
+            style.bigPicture(picture).bigLargeIcon(null as Bitmap?)
+        }
+        setStyle(style)
+    }
+
+    private fun firstFrame(gif: Uri): Bitmap? = try {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, gif)) { decoder, info, _ ->
+            decoder.setTargetSampleSize((info.size.width / PICTURE_WIDTH).coerceAtLeast(1))
+        }
+    } catch (e: IOException) {
+        Log.w(TAG, "No picture for the notification", e)
+        null
+    }
+
+    private fun show(tag: String, channel: String, text: String, edit: NotificationCompat.Builder.() -> Unit = {}) {
         val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         if (!allowed || (context.applicationContext as App).isMainScreenVisible) return
-        manager.notify(tag, 0, builder(channel, text).setAutoCancel(true).build())
+        manager.notify(tag, 0, builder(channel, text).setAutoCancel(true).apply(edit).build())
     }
 
     private fun builder(channel: String, title: String) = NotificationCompat.Builder(context, channel)
@@ -96,6 +129,8 @@ class Notifications(private val context: Context) {
         )
 
     private companion object {
+        const val TAG = "Notifications"
+        const val PICTURE_WIDTH = 500
         const val PROGRESS = "progress"
         const val RESULTS = "results"
         const val UPDATES = "updates"
