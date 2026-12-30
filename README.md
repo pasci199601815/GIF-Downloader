@@ -42,7 +42,7 @@ You need JDK 17 and the Android SDK.
 
 The UI tests use Playwright's Android support and a local stand-in for the lookup service.
 
-CI runs all of these on every pull request, except on those that only change `README.md`.
+CI runs all of these on every pull request and on `main`, except when only `README.md` changed. On `main` they still run then if the current version is not released yet.
 
 ## Releases
 
