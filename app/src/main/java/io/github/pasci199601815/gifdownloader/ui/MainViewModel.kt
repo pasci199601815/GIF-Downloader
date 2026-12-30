@@ -19,6 +19,8 @@ import io.github.pasci199601815.gifdownloader.update.Version
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import io.github.pasci199601815.gifdownloader.work.Notifications
 import java.util.UUID
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -26,6 +28,8 @@ import kotlinx.coroutines.launch
 
 /** The screens that open from the top bar. */
 enum class Page { HELP, ABOUT, SETTINGS }
+
+data class Removal(val ids: Set<UUID>, val gifs: Int, val deletesGifs: Boolean)
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as App
@@ -35,11 +39,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Null until they are loaded. */
     val conversions: StateFlow<List<Conversion>?> =
-        app.queue.conversions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        app.queue.conversions.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     var link by mutableStateOf("")
         private set
     var isBadLink by mutableStateOf(false)
+        private set
+
+    /** The conversions chosen in the history, or null while the user is not selecting. */
+    var selection by mutableStateOf<Set<UUID>?>(null)
+        private set
+
+    /** The last removal, while the user can undo it. */
+    var removal by mutableStateOf<Removal?>(null)
         private set
 
     /** Null on the main screen. */
@@ -52,6 +64,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         save { app.updater.restore() }
+        // Android may have ended the app before it could finish them.
+        finishRemovals()
     }
 
     fun editLink(text: String) {
@@ -63,6 +77,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         link = text
         checkLink()
         page = null
+        endSelection()
     }
 
     fun checkLink() {
@@ -86,7 +101,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancel(id: UUID) = app.queue.cancel(id)
 
-    fun clearFinished() = app.queue.clearFinished()
+    fun startSelection(id: UUID? = null) {
+        selection = setOfNotNull(id)
+    }
+
+    fun toggleSelected(id: UUID) {
+        selection = selection?.let { if (id in it) it - id else it + id }
+    }
+
+    fun select(ids: Set<UUID>) {
+        selection = ids
+    }
+
+    fun endSelection() {
+        selection = null
+    }
+
+    fun remove(conversions: List<Conversion>, deleteGifs: Boolean) {
+        val ids = conversions.map { it.id }.toSet()
+        // Only the last removal can be undone.
+        finishRemovals()
+        inOrder { app.queue.remove(ids, deleteGifs) }
+        removal = Removal(ids, conversions.availableGifs().size, deleteGifs)
+        endSelection()
+    }
+
+    fun undoRemoval(undone: Removal) {
+        inOrder { app.queue.undoRemoval(undone.ids) }
+        if (removal == undone) removal = null
+    }
+
+    /** Returns whether some GIFs could not be deleted. */
+    suspend fun finishRemoval(finished: Removal): Boolean {
+        val isStuck = inOrder { app.queue.finishRemovals(finished.ids) }
+        if (removal == finished) removal = null
+        return isStuck.await()
+    }
+
+    fun finishRemovals() {
+        inOrder { app.queue.finishRemovals() }
+        removal = null
+    }
+
+    /** Finishes even when the screen closes. Starts right away, so that leaving the app cannot overtake a tap on "Undo". */
+    private fun <T> inOrder(change: suspend () -> T) =
+        app.applicationScope.async(start = CoroutineStart.UNDISPATCHED) { change() }
 
     val update: StateFlow<UpdateState> = app.updater.state
 

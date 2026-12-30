@@ -2,6 +2,14 @@
 
 The app shows the section of the newest version when it offers an update, and all sections under **i (About) → What's new**. It shows them as plain text.
 
+## 2.3.0
+
+- The notification shows the saved GIF. It plays on Android 14 and newer, and is a still image on older versions. "Share" and "Open" are right below it
+- "Recent" is now called "History" and keeps your GIFs until you remove them. Before, they disappeared from the list after about a day
+- Hold a GIF or tap "Select" to share or remove several at once. This replaces "Clear list"
+- Removing can also delete the GIF files from your phone, and "Undo" brings them back for a few seconds
+- Fixed: the app crashed when a GIF had been deleted from a folder you chose yourself
+
 ## 2.2.6
 
 - Tap the top bar to get back to the top

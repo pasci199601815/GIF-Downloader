@@ -1,14 +1,13 @@
 package io.github.pasci199601815.gifdownloader.ui
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -31,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,7 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.pasci199601815.gifdownloader.R
-import io.github.pasci199601815.gifdownloader.save.GifStore
+import io.github.pasci199601815.gifdownloader.openGif
+import io.github.pasci199601815.gifdownloader.shareGifs
 import io.github.pasci199601815.gifdownloader.work.Conversion
 import io.github.pasci199601815.gifdownloader.work.Conversion.State
 import io.github.pasci199601815.gifdownloader.work.Gif
@@ -85,7 +87,6 @@ fun HomePane(
     conversions: List<Conversion>?,
     list: LazyListState,
     onConvert: (String) -> Boolean,
-    onClear: () -> Unit,
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -95,17 +96,30 @@ fun HomePane(
         // Loads GIFs shortly before they come into view.
         cacheWindow = LazyLayoutCacheWindow(aheadFraction = 1f, behindFraction = 1f),
     ) {
-        item(key = "form") { LinkForm(viewModel, onConvert) }
+        item(key = "form") { LinkForm(viewModel, onConvert, enabled = viewModel.selection == null) }
         if (conversions == null) return@LazyColumn
         if (conversions.isEmpty()) {
             item(key = "empty") { EmptyHint(Modifier.animateItem()) }
         } else {
-            item(key = "recent") {
-                RecentHeader(conversions.any { it.isFinished }, onClear, Modifier.animateItem())
+            item(key = "history") {
+                HistoryHeader(
+                    canSelect = viewModel.selection == null && conversions.any { it.isFinished },
+                    onSelect = viewModel::startSelection,
+                    Modifier.animateItem(),
+                )
             }
             items(conversions, key = { it.id }) { conversion ->
                 ConversionCard(
                     conversion,
+                    selected = viewModel.selection?.takeIf { conversion.isFinished }?.contains(conversion.id),
+                    enabled = viewModel.selection == null,
+                    onSelect = {
+                        if (viewModel.selection == null) {
+                            viewModel.startSelection(conversion.id)
+                        } else {
+                            viewModel.toggleSelected(conversion.id)
+                        }
+                    },
                     onRetry = { onConvert(conversion.link) },
                     onCancel = { viewModel.cancel(conversion.id) },
                     Modifier.animateItem(),
@@ -117,7 +131,7 @@ fun HomePane(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
+private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean, enabled: Boolean) {
     val clipboard = LocalClipboard.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -133,6 +147,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             value = viewModel.link,
             onValueChange = viewModel::editLink,
             modifier = Modifier.fillMaxWidth().testTag("link"),
+            enabled = enabled,
             label = { Text(stringResource(R.string.link_label)) },
             trailingIcon = {
                 AnimatedContent(
@@ -151,6 +166,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
                                 }
                             },
                             Modifier.testTag("paste"),
+                            enabled = enabled,
                         ) {
                             Text(stringResource(R.string.paste))
                         }
@@ -159,6 +175,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
                             onClick = { viewModel.editLink("") },
                             IconButtonDefaults.shapes(),
                             Modifier.testTag("clearLink"),
+                            enabled = enabled,
                         ) {
                             Icon(Icons.Filled.Close, stringResource(R.string.clear_link))
                         }
@@ -180,7 +197,7 @@ private fun LinkForm(viewModel: MainViewModel, onConvert: (String) -> Boolean) {
             convert,
             ButtonDefaults.shapes(),
             Modifier.fillMaxWidth().testTag("convert"),
-            enabled = viewModel.link.isNotBlank(),
+            enabled = enabled && viewModel.link.isNotBlank(),
         ) {
             Text(stringResource(R.string.convert))
         }
@@ -206,46 +223,78 @@ private fun EmptyHint(modifier: Modifier) {
 }
 
 @Composable
-private fun RecentHeader(canClear: Boolean, onClear: () -> Unit, modifier: Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun HistoryHeader(canSelect: Boolean, onSelect: () -> Unit, modifier: Modifier) {
+    // Keeps its height when the button goes away, so that the list does not move.
+    Row(modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            stringResource(R.string.recent),
+            stringResource(R.string.history),
             Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.titleMedium,
         )
-        AnimatedVisibility(canClear, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-            TextButton(onClear, Modifier.testTag("clear")) { Text(stringResource(R.string.clear_list)) }
+        AnimatedVisibility(canSelect, enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
+            TextButton(onSelect, Modifier.testTag("select")) { Text(stringResource(R.string.select)) }
+        }
+    }
+}
+
+/** [selected] is null unless the card can be selected right now. [enabled] is false while the user selects cards. */
+@Composable
+private fun ConversionCard(
+    conversion: Conversion,
+    selected: Boolean?,
+    enabled: Boolean,
+    onSelect: () -> Unit,
+    onRetry: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier,
+) {
+    val color by animateColorAsState(
+        MaterialTheme.colorScheme.run { if (selected == true) secondaryContainer else surfaceContainerHighest },
+        label = "card",
+    )
+    val shape = MaterialTheme.shapes.medium
+    Card(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .holdable(onSelect.takeIf { enabled && conversion.isFinished })
+            .then(if (selected == null) Modifier else Modifier.toggleable(selected, role = Role.Checkbox) { onSelect() })
+            .testTag("conversion"),
+        shape,
+        CardDefaults.cardColors(color),
+    ) {
+        Box {
+            CardContent(conversion, enabled, onRetry, onCancel)
+            SelectionMark(selected, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
     }
 }
 
 @Composable
-private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel: () -> Unit, modifier: Modifier) {
+private fun CardContent(conversion: Conversion, enabled: Boolean, onRetry: () -> Unit, onCancel: () -> Unit) {
     val state = conversion.state
-    Card(modifier.fillMaxWidth().testTag("conversion")) {
-        Column(
-            Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (state is State.Saved) {
-                val previews = state.gifs.map { key(it) { loadPreview(it) } }
-                Previews(state.gifs, previews)
-                Status(state)
-                PreviewHint(previews)
-            } else {
-                Status(state)
-            }
-            AnimatedVisibility(state is State.Running) { Progress((state as? State.Running)?.percent) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Source(conversion) }
-                AnimatedContent(
-                    state,
-                    transitionSpec = contentChange(),
-                    contentKey = { it.isFinished to (it is State.Saved) },
-                    label = "actions",
-                ) {
-                    Actions(it, onRetry, onCancel)
-                }
+    Column(
+        Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (state is State.Saved) {
+            val previews = state.gifs.map { key(it) { loadPreview(it) } }
+            Previews(state.gifs, previews, enabled)
+            Status(state)
+            PreviewHint(previews, enabled)
+        } else {
+            Status(state)
+        }
+        AnimatedVisibility(state is State.Running) { Progress((state as? State.Running)?.percent) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Source(conversion, enabled) }
+            AnimatedContent(
+                state.takeIf { enabled },
+                transitionSpec = contentChange(),
+                contentKey = { it?.let { state -> state.isFinished to (state is State.Saved) } },
+                label = "actions",
+            ) {
+                if (it != null) Actions(it, onRetry, onCancel)
             }
         }
     }
@@ -253,13 +302,19 @@ private fun ConversionCard(conversion: Conversion, onRetry: () -> Unit, onCancel
 
 /** Shows a single GIF large and several GIFs in two columns. */
 @Composable
-private fun Previews(gifs: List<Gif>, previews: List<Preview>) {
+private fun Previews(gifs: List<Gif>, previews: List<Preview>, enabled: Boolean) {
     val context = LocalContext.current
     val columns = if (gifs.size == 1) 1 else 2
     gifs.withIndex().chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             row.forEach { (index, gif) ->
-                GifPreview(gif, previews[index], "preview$index", { context.openGif(gif.uri) }, Modifier.weight(1f))
+                GifPreview(
+                    gif,
+                    previews[index],
+                    "preview$index",
+                    onOpen = { context.startOrExplain(openGif(gif.uri)) }.takeIf { enabled },
+                    Modifier.weight(1f),
+                )
             }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -267,9 +322,10 @@ private fun Previews(gifs: List<Gif>, previews: List<Preview>) {
 }
 
 @Composable
-private fun PreviewHint(previews: List<Preview>) {
+private fun PreviewHint(previews: List<Preview>, enabled: Boolean) {
     val text = when {
         previews.all { it is Preview.Gone } -> pluralStringResource(R.plurals.gifs_gone, previews.size)
+        !enabled -> stringResource(R.string.select_hint)
         else -> pluralStringResource(R.plurals.open_hint, previews.size)
     }
     Text(
@@ -282,12 +338,12 @@ private fun PreviewHint(previews: List<Preview>) {
 
 /** Leads back to the post on X. */
 @Composable
-private fun Source(conversion: Conversion) {
+private fun Source(conversion: Conversion, enabled: Boolean) {
     val context = LocalContext.current
     Row(
         Modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = stringResource(R.string.open_post), role = Role.Button) {
+            .clickable(enabled, stringResource(R.string.open_post), role = Role.Button) {
                 context.openLink(conversion.link)
             }
             .heightIn(min = 48.dp)
@@ -354,10 +410,14 @@ private fun Actions(state: State, onRetry: () -> Unit, onCancel: () -> Unit) {
                 TextButton(onCancel, Modifier.testTag("cancel")) { Text(stringResource(R.string.cancel)) }
             is State.Failed, is State.Cancelled ->
                 TextButton(onRetry, Modifier.testTag("retry")) { Text(stringResource(R.string.retry)) }
-            is State.Saved ->
-                TextButton({ context.shareGifs(state.gifs.map { it.uri }) }, Modifier.testTag("share")) {
+            is State.Saved -> if (state.availableGifs.isNotEmpty()) {
+                TextButton(
+                    { context.startOrExplain(shareGifs(state.availableGifs.map { it.uri })) },
+                    Modifier.testTag("share"),
+                ) {
                     Text(stringResource(R.string.share))
                 }
+            }
         }
     }
 }
@@ -382,34 +442,13 @@ private fun statusText(state: State): String = when (state) {
     is State.Cancelled -> stringResource(R.string.status_cancelled)
 }
 
-private val Conversion.isFinished get() = state.isFinished
+internal val Conversion.isFinished get() = state.isFinished
 
 private val State.isFinished get() = this !is State.Waiting && this !is State.Running
 
-private fun Context.openGif(uri: Uri) {
-    val intent = Intent(Intent.ACTION_VIEW)
-        .setDataAndType(uri, GifStore.MIME_TYPE)
-        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    startOrExplain(intent)
-}
-
-private fun Context.shareGifs(uris: List<Uri>) {
-    val intent = if (uris.size == 1) {
-        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.first())
-    } else {
-        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
-    }
-    intent.type = GifStore.MIME_TYPE
-    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    intent.clipData = ClipData.newRawUri(null, uris.first()).apply {
-        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-    }
-    startOrExplain(Intent.createChooser(intent, null))
-}
-
 internal fun Context.openLink(url: String) = startOrExplain(Intent(Intent.ACTION_VIEW, url.toUri()))
 
-private fun Context.startOrExplain(intent: Intent) {
+internal fun Context.startOrExplain(intent: Intent) {
     val problem = try {
         startActivity(intent)
         return

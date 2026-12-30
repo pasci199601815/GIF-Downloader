@@ -21,6 +21,7 @@ import io.github.pasci199601815.gifdownloader.settings.Quality
 import io.github.pasci199601815.gifdownloader.settings.Settings
 import io.github.pasci199601815.gifdownloader.settings.SettingsRepository
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.Dispatcher
@@ -81,6 +82,9 @@ class ConvertWorkerTest {
         assertEquals("https://x.com/i/status/20", result.outputData.getString(ConvertWorker.LINK))
         assertEquals("jack", result.outputData.getString(ConvertWorker.AUTHOR))
         assertEquals(1798103374_000, result.outputData.getLong(ConvertWorker.POSTED_AT, 0))
+        val saved = history.entries.first().single().result as HistoryEntry.Result.Saved
+        assertEquals(2, saved.gifs.size)
+        assertEquals("jack", saved.author)
         assertEquals(listOf("video/1.mp4", "video/2.mp4"), encoded.map { it.first })
         assertEquals(Settings(), encoded.first().second)
         assertEquals("Temporary files are left", emptyList<String>(), cache.list().orEmpty().toList())
@@ -102,8 +106,10 @@ class ConvertWorkerTest {
 
         assertTrue(result.toString(), result is ListenableWorker.Result.Failure)
         assertEquals(ConversionError.NO_GIF.name, result.outputData.getString(ConvertWorker.ERROR))
+        assertEquals(HistoryEntry.Result.Failed(ConversionError.NO_GIF), history.entries.first().single().result)
     }
 
+    private val history by lazy { History(context) }
     private val cache by lazy { folder.newFolder("cache") }
 
     private fun TestScope.worker(input: Data): ConvertWorker {
@@ -119,7 +125,7 @@ class ConvertWorkerTest {
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters,
-                ) = ConvertWorker(appContext, workerParameters, pipeline, settings)
+                ) = ConvertWorker(appContext, workerParameters, pipeline, settings, history)
             })
             .build()
     }

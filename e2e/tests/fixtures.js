@@ -76,12 +76,33 @@ class App {
     return this.device.tap({ res: tag });
   }
 
+  /** Playwright's own long tap is too short. */
+  async hold(tag) {
+    const { x, y, width, height } = (await this.info(tag)).bounds;
+    const point = `${Math.round(x + width / 2)} ${Math.round(y + height / 2)}`;
+    await this.shell(`input swipe ${point} ${point} 1000`);
+  }
+
   fill(tag, text) {
     return this.device.fill({ res: tag, clazz: 'android.widget.EditText' }, text);
   }
 
+  /** Saves a post through the link field and waits for its GIFs. */
+  async save(post) {
+    const before = (await this.savedGifs()).length;
+    await this.fill('link', `https://x.com/jack/status/${post}`);
+    await this.tap('convert');
+    const count = post === 40 ? 3 : 1;
+    await expect.poll(async () => (await this.savedGifs()).length, { timeout: 60_000 }).toBe(before + count);
+  }
+
   info(tag) {
     return this.device.info({ res: tag });
+  }
+
+  /** Waits for the text of an element. `see` can keep getting the old text when it asks right after a change. */
+  async reads(tag, text) {
+    await expect(async () => expect((await this.info(tag)).text).toBe(text)).toPass({ timeout: 30_000 });
   }
 
   /** Asks again every few seconds, because a single long wait can miss a change that happens while it runs. */
@@ -140,6 +161,13 @@ class App {
       .split('NotificationRecord(')
       .filter((record) => record.includes(`pkg=${APP} `))
       .map((record) => /android\.title=\w+ \((.*)\)/.exec(record)?.[1]);
+  }
+
+  /** The address of the GIF in the app's notification, from Android 12 on. */
+  async notificationPicture() {
+    const dump = await this.shell("dumpsys notification --noredact | grep -E 'NotificationRecord\\(|android.pictureIcon='");
+    const record = dump.split('NotificationRecord(').find((text) => text.includes(`pkg=${APP} `));
+    return /android\.pictureIcon=.*uri=(content:[^)\s]+)/.exec(record)?.[1];
   }
 
   async topActivity() {

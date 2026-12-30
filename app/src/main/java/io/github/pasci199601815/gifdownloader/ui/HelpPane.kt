@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Place
@@ -48,6 +49,7 @@ fun HelpPane(scroll: ScrollState) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Tip(Icons.Outlined.Place, R.string.help_folder, R.string.help_folder_text)
                 Tip(Icons.Outlined.CheckCircle, R.string.help_ask, R.string.help_ask_text)
+                Tip(Icons.AutoMirrored.Outlined.List, R.string.help_remove, R.string.help_remove_text)
                 Tip(Icons.Outlined.Close, R.string.help_limits, R.string.help_limits_text)
             }
         }
