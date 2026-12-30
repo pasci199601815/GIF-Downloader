@@ -1,3 +1,5 @@
+[![CI](https://github.com/pasci199601815/GIF-Downloader/actions/workflows/ci.yml/badge.svg)](https://github.com/pasci199601815/GIF-Downloader/actions/workflows/ci.yml)
+
 <img src="docs/icon.svg" width="96" alt="App icon">
 
 # GIF Downloader
